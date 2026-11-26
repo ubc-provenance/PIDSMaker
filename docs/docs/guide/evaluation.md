@@ -24,9 +24,9 @@ The evaluation method is set with `evaluation.used_method`, and its options in t
 
 | | Provenance systems | Network systems |
 |---|---|---|
-| **Default evaluation** | `node_evaluation`: is each process, file or netflow part of an attack? | `edge_evaluation`: is each authentication or flow malicious? `host_two_stage_evaluation` for LARES: which hosts are the sources of the attack, and which of their edges are malicious? |
+| **Default evaluation** | `node_evaluation`: is each process, file or netflow part of an attack? | `edge_evaluation`: is each authentication or flow malicious? `host_two_stage_evaluation` reproduces the paper of LARES: which hosts are the sources of the attack, and which of their edges are malicious? |
 | **Ground truth** | Attack nodes, in [ground-truth files](#ground-truth) | Malicious events, [labelled in the database](#event-level-labels-network-datasets) |
-| **Reported epoch** | Best ADP (`best_adp`) | Chosen without labels (`best_val_score`, `last_epoch`), or best MCC for LARES |
+| **Reported epoch** | Best ADP (`best_adp`) | Chosen without labels (`best_val_score`, `last_epoch`), or best ADP for LARES |
 
 </div>
 
@@ -72,7 +72,13 @@ The `provnet_lof_queue` method is not supported anymore.
 
 ### Host-centered evaluation (LARES)
 
-`host_two_stage_evaluation` reproduces the two-stage evaluation of LARES, on edge-level losses:
+`host_two_stage_evaluation` reproduces the two-stage evaluation of the LARES paper, on edge-level losses. LARES uses `edge_evaluation` and `best_adp` by default, to be compared with the other systems; to reproduce its paper (e.g. on LANL or OPTC_NET), run:
+
+```shell
+pidsmaker lares LANL --evaluation.used_method=host_two_stage_evaluation --evaluation.best_model_selection=best_mcc
+```
+
+`pidsmaker lares OPTC_NET --tuned` already sets both, with the OpTC values of α and β. The evaluation has two stages:
 
 1. Each host is scored by the maximum loss of its outgoing edges over the test period. The `alpha` highest host scores are split into two clusters with k-means, and the hosts of the high-score cluster are selected, along with the host ranked just below them.
 2. The `beta` highest-scored outgoing edges of each selected host are predicted malicious.
@@ -120,7 +126,7 @@ Datasets whose schema has a label column, such as [LANL and OPTC_NET](datasets.m
 
 | `threshold_method` | Score of a sample | Threshold | Used by |
 |---|---|---|---|
-| `max_val_loss` | Max loss | Max validation loss × `alpha` (`node_evaluation.max_val_loss.alpha`, node and edge evaluation only) | Velox, Orthrus, Kairos, R-Caid, network systems except LARES |
+| `max_val_loss` | Max loss | Max validation loss × `alpha` (`node_evaluation.max_val_loss.alpha`, node and edge evaluation only) | Velox, Orthrus, Kairos, R-Caid, network systems |
 | `mean_val_loss` | Mean loss | Mean validation loss | |
 | `percentile` | 95th percentile of the losses | Max validation loss × `alpha` | |
 | `nodlink` | Max loss | 90th percentile of the validation losses | NodLink |
@@ -172,7 +178,7 @@ Every evaluated epoch is logged, and the metrics of the best one are reported, a
 | `best_adp` *(default)* | Highest ADP, ties broken by discrimination |
 | `best_discrimination` | Highest discrimination |
 | `best_ap@10` | Highest AP among the 10 highest scores, ties broken by discrimination |
-| `best_mcc` | Highest MCC, as in the code of LARES |
+| `best_mcc` | Highest MCC, as in the code of LARES (with `host_two_stage_evaluation`) |
 | `best_val_score` | Highest score on validation data computed by the objective, without labels: the AUC + AP of link prediction on the validation edges with `predict_edge_contrastive` (Euler's early stopping) |
 | `last_epoch` | Last evaluated epoch, without labels |
 
@@ -206,8 +212,8 @@ Figures with one point per node or edge are slow to draw on large test sets: `ev
 | ProGrapher | `tw_evaluation` (`node_evaluation` from its key indicators) | `max_val_loss` | |
 | ThreaTrace | `node_evaluation` | `threatrace` | |
 | OCR-APT | `node_evaluation` | `ocrapt` | |
-| Euler, Argus, Jbeil, E-GraphSAGE, Anomal-E | `edge_evaluation` (`both_nodes`) | `max_val_loss` | |
-| LARES | `host_two_stage_evaluation` | | k-means on the top host scores (α = 3) |
+| Euler, Argus, Jbeil, LARES, E-GraphSAGE, Anomal-E | `edge_evaluation` (`both_nodes`) | `max_val_loss` | |
+| LARES (paper) | `host_two_stage_evaluation` | | k-means on the top host scores (α = 3) |
 
 Any system can be evaluated differently from the CLI, for example Kairos at the time-window level:
 

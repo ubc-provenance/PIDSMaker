@@ -1,5 +1,6 @@
 # Hyperparameters of LARES on OpTC (`OPTC_base` in src/utils/config.py of the LARES repository),
-# loaded with `--tuned`. The defaults of lares.yml are those of LANL.
+# loaded with `--tuned`. The defaults of lares.yml are those of LANL. Evaluated as in the paper,
+# with the two-stage host-centered evaluation and the epoch of best MCC (see lares.yml).
 construction:
   time_window_size: 30.0  # 30 one-minute files per snapshot
 training:
@@ -8,6 +9,8 @@ training:
   node_hid_dim: 128
   node_out_dim: 128
 evaluation:
+  used_method: host_two_stage_evaluation
+  best_model_selection: best_mcc
   host_two_stage_evaluation:
     alpha: 5
     beta: 30

@@ -17,7 +17,7 @@ Several factors contribute to this instability:
 
 3. **Stochastic training**: Mini-batch sampling, negative sampling, dropout, and other stochastic elements introduce variability between runs.
 
-For example, on LANL, whether LARES selects the root attacker in the first stage of its evaluation depends on the seed and the epoch (see the header of `config/lares.yml`), and on `OPTC_NET`, label-free epoch selection picks a nearly arbitrary epoch (see [Systems](../guide/systems.md#results-and-reproducibility)).
+For example, on LANL, whether LARES selects the root attacker in the first stage of its paper's evaluation (`host_two_stage_evaluation`) depends on the seed and the epoch (see the header of `config/lares.yml`), and on `OPTC_NET`, label-free epoch selection picks a nearly arbitrary epoch (see [Systems](../guide/systems.md#results-and-reproducibility)).
 
 ## Measuring instability
 
