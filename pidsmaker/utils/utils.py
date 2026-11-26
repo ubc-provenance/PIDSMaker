@@ -28,9 +28,9 @@ import pytz
 import torch
 
 try:  # Only hit the network when the tokenizer data is actually missing
-    nltk.data.find("tokenizers/punkt")
+    nltk.data.find("tokenizers/punkt_tab")  # used by `word_tokenize` since nltk 3.8.2
 except LookupError:
-    nltk.download("punkt", quiet=True)
+    nltk.download("punkt_tab", quiet=True)
 
 from pidsmaker.config import update_cfg_for_multi_dataset
 from pidsmaker.utils import console

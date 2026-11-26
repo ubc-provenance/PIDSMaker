@@ -11,7 +11,7 @@ A few minutes from a fresh machine to your first run. PIDSMaker is a Python pack
 !!! info "Requirements"
     - :fontawesome-brands-linux: **Linux**, ideally with an :simple-nvidia: **NVIDIA GPU**, for all datasets. Without a GPU, PIDSMaker [falls back to CPU](quickstart.md#gpu-or-cpu).
     - :fontawesome-brands-apple: **macOS** (Apple Silicon), on CPU, for most datasets: 32 GB of RAM is ideal. See [macOS](#macos).
-    - **Python 3.9 to 3.11**: PyTorch 2.1.2, which PIDSMaker pins, has no wheels for Python 3.12 and later. We create the environment with [conda](https://docs.conda.io/en/latest/miniconda.html).
+    - **Python 3.11 to 3.13**. We create the environment with [conda](https://docs.conda.io/en/latest/miniconda.html).
     - Disk space for the datasets you pick (see the [table below](#2-download-the-datasets)) and for the artifacts of your runs (a single run can produce 15 GB or more on E3 datasets).
 
     On an HPC cluster, see [HPC clusters](#hpc-clusters).
@@ -40,18 +40,20 @@ A few minutes from a fresh machine to your first run. PIDSMaker is a Python pack
 This installs the `pidsmaker` command, with the configs of all systems and the ground truth of all datasets. Check it with `pidsmaker --help`.
 
 !!! note "PyTorch with CUDA, or CPU only"
-    PIDSMaker pins `torch==2.1.2`. On Linux, pip installs it from PyPI with CUDA 12.1, which runs on an NVIDIA GPU when there is one, and on CPU otherwise. On a machine without a GPU, you can install the much smaller CPU-only build of PyTorch first:
+    PIDSMaker pins `torch==2.14.1`. On Linux, pip installs it from PyPI with CUDA 13.0, which needs an NVIDIA driver 580 or later (the driver version is shown by `nvidia-smi`). With an older driver, PyTorch does not see the GPU and PIDSMaker runs on CPU: install the build of PyTorch with CUDA 12.6 first, which runs with drivers 525 and later:
 
     ```shell
-    pip install torch==2.1.2 --index-url https://download.pytorch.org/whl/cpu
+    pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
     pip install pidsmaker
     ```
 
+    On a machine without a GPU, you can install the much smaller CPU-only build of PyTorch first, the same way, with `--index-url https://download.pytorch.org/whl/cpu`.
+
 ??? tip "Optional: compiled extensions of PyTorch Geometric"
-    PIDSMaker does not need the compiled extensions of PyTorch Geometric (`pyg_lib`, `torch_scatter`, `torch_sparse`...): without them, it falls back to pure PyTorch, with the same results. With an NVIDIA GPU, you can install them for CUDA 12.1:
+    PIDSMaker does not need the compiled extensions of PyTorch Geometric: without them, it falls back to pure PyTorch, with the same results. Since PyTorch 2.13, `torch_scatter` and `torch_sparse` are no longer built, and `pyg_lib` is the only one. It can be installed for your build of PyTorch, e.g. with CUDA 12.6:
 
     ```shell
-    pip install pyg_lib torch_scatter torch_sparse torch_cluster torch_spline_conv -f https://data.pyg.org/whl/torch-2.1.0+cu121.html
+    pip install pyg_lib -f https://data.pyg.org/whl/torch-2.14.0+cu126.html
     ```
 
 Optional dependencies are installed as extras, e.g. `pip install "pidsmaker[viz]"`, or `pip install -e ".[viz,test]"` from source:
@@ -163,7 +165,7 @@ Artifacts take much more space than datasets: point them to a large disk. Set `P
 
 ## macOS
 
-PyTorch 2.1.2 has wheels for Apple Silicon, so PIDSMaker installs [as above](#1-install-pidsmaker). It runs on CPU: PIDSMaker does not use the GPU of Macs.
+PyTorch 2.14.1 has wheels for Apple Silicon, so PIDSMaker installs [as above](#1-install-pidsmaker). It runs on CPU: PIDSMaker does not use the GPU of Macs.
 
 - **Memory.** Runs on provenance datasets can take more than 15 GB of RAM, and the largest datasets (`TRACE_E3` and the E5 datasets) need more memory and disk than a laptop has. PIDSMaker prints a warning at the beginning of a run when less than 16 GB are available. Graph construction uses less memory with fewer processes, e.g. `--num_workers=2`.
 - **Port 5000** is used by AirPlay Receiver. Start the [embedding visualizer](../features/visualization.md) on another port (`--port 5001`), or turn AirPlay Receiver off in **System Settings > General > AirDrop & Handoff**.
@@ -181,7 +183,7 @@ Compute nodes often have no internet access. From a login node, download the dat
 
 ```shell
 pidsmaker download CADETS_E3 THEIA_E3
-python -m nltk.downloader punkt
+python -m nltk.downloader punkt_tab
 ```
 
 In your jobs, activate the environment, set `PIDSMAKER_AUTO_DOWNLOAD=0` (a missing dataset then stops the run with an error, instead of a download attempt), and run `pidsmaker SYSTEM DATASET`.
