@@ -46,11 +46,10 @@ import yaml
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO)  # this checkout of PIDSMaker, not an installed one
 
-# Datasets of the ranking (the mean adp_score and the coverage are computed over them), and
-# datasets also swept but not ranked (shown apart on the page). Override with --datasets and
-# --other-datasets, e.g. to rank OpTC and ATLASv2 again.
-DATASETS = ["CADETS_E3", "THEIA_E3", "CLEARSCOPE_E3", "CLEARSCOPE_E5", "THEIA_E5"]
-OTHER_DATASETS = ["optc_h051", "optc_h201", "optc_h501", "ATLASV2_EDR"]
+# Datasets of the leaderboard, in the order of the page: one ladder per dataset, and the mean
+# over all of them. Override with --datasets.
+DATASETS = ["CADETS_E3", "THEIA_E3", "CLEARSCOPE_E3", "CLEARSCOPE_E5", "THEIA_E5",
+            "optc_h051", "optc_h201", "optc_h501", "ATLASV2_EDR"]
 
 # Display name and family of each system (as on the Systems page)
 SYSTEMS = {
@@ -62,8 +61,10 @@ SYSTEMS = {
     "lares": ("LARES", "net"), "argus": ("Argus", "net"), "jbeil": ("Jbeil", "net"),
     "euler": ("Euler", "net"), "egraphsage": ("E-GraphSAGE", "net"), "anomal_e": ("Anomal-E", "net"),
 }
-# Systems without an adp_score (they evaluate time windows or use another selection metric)
-EXCLUDED = {"lares": "no adp_score", "prographer": "no adp_score"}
+# Systems known to produce no adp_score, noted on the page while they have no results yet. Once
+# a system has results, the note comes from them instead: any system whose sweeps have an
+# adp_score is ranked.
+NO_ADP_SCORE = {"prographer": "evaluates time windows, which have no adp_score"}
 SPIDER = "velox_spider"  # leaderboard id of the `velox_spider__<dataset>` jobs
 WEIGHTS_ARG = "--featurization.pretrained.weights_path="
 WEIGHTS_PLACEHOLDER = "<weights dir>"
@@ -307,13 +308,9 @@ def main():
                     help="Do not run harness/collect.py first (use the summaries already collected)")
     ap.add_argument("--no-tuned-files", action="store_true", help="Do not write config/tuned_baselines/")
     ap.add_argument("--datasets", default=",".join(DATASETS),
-                    help="Comma-separated datasets of the ranking (default: %(default)s)")
-    ap.add_argument("--other-datasets", default=",".join(OTHER_DATASETS),
-                    help="Comma-separated datasets shown apart, not ranked (default: %(default)s)")
+                    help="Comma-separated datasets of the leaderboard (default: %(default)s)")
     opts = ap.parse_args()
-    ranked = [d.strip() for d in opts.datasets.split(",") if d.strip()]
-    others = [d.strip() for d in opts.other_datasets.split(",") if d.strip() and d.strip() not in ranked]
-    datasets = ranked + others
+    datasets = list(dict.fromkeys(d.strip() for d in opts.datasets.split(",") if d.strip()))
     results = os.path.abspath(opts.results)
 
     collect = os.path.join(results, "harness", "collect.py")
@@ -352,13 +349,13 @@ def main():
 
     for job in jobs:
         bid, ds, jid = board_id(job), job["dataset"], job["id"]
-        if bid in EXCLUDED or ds not in datasets:
+        if ds not in datasets:
             continue
         key = f"{bid}/{ds}"
         s = summaries.get(jid)
         status = state.get(jid, {}).get("status", "pending")
         if s is None:
-            entries[key] = {"system": bid, "dataset": ds, "status": "running" if status == "running" else "queued"}
+            entries[key] = {"system": bid, "dataset": ds, "status": "running" if status == "running" else "pending"}
             continue
         model = job["system"]
         cfgs = []
@@ -378,9 +375,12 @@ def main():
         by_name = {c["name"]: c for c in cfgs}
         best, default = by_name.get(s.get("best")), by_name.get(s["default"])
         if best is None or best["adp_score"] is None:
-            entries[key] = {"system": bid, "dataset": ds, "status": "failed", "job": jid,
-                            "configs": cfgs, "machine": s.get("machine")}
-            problem("no_score", jid, "no config of the job has an adp_score")
+            # Runs that finished without an adp_score (e.g. time-window evaluation), or that failed
+            no_adp = any(c["ok"] for c in cfgs)
+            entries[key] = {"system": bid, "dataset": ds, "status": "no_adp" if no_adp else "failed",
+                            "job": jid, "configs": cfgs, "machine": s.get("machine")}
+            problem("no_score", jid, "the runs finished without an adp_score" if no_adp
+                    else "every config failed")
             continue
         if len(s["configs"]) < (1 if bid == SPIDER else 5):
             problem("incomplete_sweep", jid, f"{len(s['configs'])} configs instead of 5")
@@ -461,9 +461,6 @@ def main():
             "wall_total_min": round(s.get("wall_s", 0) / 60, 1),
         }
 
-    for e in entries.values():
-        e["ranked"] = e["dataset"] in ranked
-
     # Tuned files generated earlier for a sweep that has no result any more
     removed = []
     if not opts.no_tuned_files:
@@ -475,11 +472,20 @@ def main():
     systems = []
     for bid in dict.fromkeys(board_id(j) for j in jobs):
         name, fam = SYSTEMS.get(bid, (bid, "prov"))
+        mine = [e for e in entries.values() if e["system"] == bid]
+        if any(e["status"] == "done" for e in mine):
+            no_adp = None
+        elif any(e["status"] == "no_adp" for e in mine):
+            no_adp = "its runs finished without an adp_score"
+        elif not any(e["status"] == "failed" for e in mine):
+            no_adp = NO_ADP_SCORE.get(bid)
+        else:
+            no_adp = None
         systems.append({"id": bid, "name": name, "family": fam, "model": "pretrained_velox" if bid == SPIDER else bid,
-                        "tuned": bid != SPIDER, "excluded": EXCLUDED.get(bid)})
+                        "tuned": bid != SPIDER, "no_adp": no_adp})
 
     meta = metadata(results, jobs, summaries, opts.gpu)
-    data = {"meta": meta, "datasets": ranked, "other_datasets": others, "systems": systems, "entries": entries,
+    data = {"meta": meta, "datasets": datasets, "systems": systems, "entries": entries,
             "search": {"lr_factors": LR_FACTORS, "width_factors": WIDTH_FACTORS, "metric": "adp_score",
                        "tiebreak": "discrimination"},
             "problems": problems}
@@ -489,7 +495,7 @@ def main():
     with open(os.path.join(opts.out, "configs.json"), "w") as f:
         json.dump(configs, f, separators=(",", ":"))
     with open(os.path.join(opts.out, "leaderboard.csv"), "w", newline="") as f:
-        cols = ["system", "dataset", "ranked", "best_config", "default_kept", "lr", "node_hid_dim", "node_out_dim",
+        cols = ["system", "dataset", "best_config", "default_kept", "lr", "node_hid_dim", "node_out_dim",
                 "default_lr", "default_node_hid_dim", "default_node_out_dim", "default_adp_score", "adp_gain",
                 *METRICS, "wall_min", "command"]
         w = csv.writer(f)
@@ -498,7 +504,7 @@ def main():
             if e["status"] != "done":
                 continue
             b, d = e["best_metrics"], e["default_metrics"] or {}
-            w.writerow([e["system"], e["dataset"], e["ranked"], e["best"], e["default_kept"],
+            w.writerow([e["system"], e["dataset"], e["best"], e["default_kept"],
                         *[e["hp"][h]["tuned"] for h in HPARAMS], *[e["hp"][h]["default"] for h in HPARAMS],
                         d.get("adp_score"), e["gain"] if e["gain"] is None else round(e["gain"], 4),
                         *[b[m] for m in METRICS], b["wall_min"], e["cmd"]])
@@ -506,8 +512,9 @@ def main():
     done = [e for e in entries.values() if e["status"] == "done"]
     print(f"{len(done)} results of {len({e['system'] for e in done})} systems "
           f"({sum(e['status'] == 'running' for e in entries.values())} running, "
-          f"{sum(e['status'] == 'queued' for e in entries.values())} queued, "
-          f"{sum(e['status'] == 'failed' for e in entries.values())} failed)")
+          f"{sum(e['status'] == 'pending' for e in entries.values())} pending, "
+          f"{sum(e['status'] == 'failed' for e in entries.values())} failed, "
+          f"{sum(e['status'] == 'no_adp' for e in entries.values())} without adp_score)")
     print(f"Wrote {os.path.relpath(opts.out, REPO)}/{{leaderboard.json,configs.json,leaderboard.csv}}")
     if written:
         print(f"Wrote {len(written)} tuned configs:")

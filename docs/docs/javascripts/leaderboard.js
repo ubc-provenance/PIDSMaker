@@ -61,6 +61,13 @@
   const fmtMin = (v) => (isNum(v) ? (v >= 60 ? `${Math.floor(v / 60)} h ${String(Math.round(v % 60)).padStart(2, "0")}` : `${v.toFixed(1)} min`) : "–");
   const pct = (v) => (isNum(v) ? `${Math.round(v * 100)}%` : "–");
 
+  // Short name of a dataset, for narrow screens: CLEARSCOPE_E3 -> CLS_E3
+  const SHORT = { CADETS: "CAD", THEIA: "THE", CLEARSCOPE: "CLS", ATLASV2: "ATL", optc: "OpTC" };
+  function shortDs(d) {
+    const i = d.lastIndexOf("_");
+    return i > 0 ? `${SHORT[d.slice(0, i)] || d.slice(0, i)}_${d.slice(i + 1)}` : d;
+  }
+
   // Two-line header of a dataset column: CADETS / E3
   function dsLabel(d) {
     const i = d.lastIndexOf("_");
@@ -147,81 +154,95 @@
   // ------------------------------------------------------------------ model
 
   function buildModel(data) {
-    const systems = data.systems.filter((s) => !s.excluded);
-    const bySys = {};
-    for (const s of systems) bySys[s.id] = { ...s, cells: {} };
+    const rows = data.systems.map((s) => ({ ...s, cells: {} }));
+    const bySys = Object.fromEntries(rows.map((r) => [r.id, r]));
     for (const e of Object.values(data.entries)) {
       if (bySys[e.system]) bySys[e.system].cells[e.dataset] = e;
     }
-    const rows = Object.values(bySys);
-    const others = (data.other_datasets || []).filter((d) => !data.datasets.includes(d));
     const isDone = (r, d) => r.cells[d] && r.cells[d].status === "done";
     for (const r of rows) {
       r.done = data.datasets.filter((d) => isDone(r, d));
-      r.otherDone = others.filter((d) => isDone(r, d));
-      r.running = data.datasets.filter((d) => r.cells[d] && r.cells[d].status === "running").length;
-      r.failed = data.datasets.filter((d) => r.cells[d] && r.cells[d].status === "failed").length;
     }
-    // Progress of the sweeps of the ranked datasets only
-    const ranked = Object.values(data.entries).filter((e) => data.datasets.includes(e.dataset) && bySys[e.system]);
+    const entries = Object.values(data.entries);
     return {
-      data, datasets: data.datasets, others,
-      total: ranked.length,
-      finished: ranked.filter((e) => e.status === "done" || e.status === "failed").length,
-      running: ranked.filter((e) => e.status === "running").length,
-      ranked: rows.filter((r) => r.done.length > 0),
-      waiting: rows.filter((r) => r.done.length === 0),
-      excluded: data.systems.filter((s) => s.excluded),
+      data, datasets: data.datasets, rows,
+      total: entries.length,
+      finished: entries.filter((e) => ["done", "failed", "no_adp"].includes(e.status)).length,
+      running: entries.filter((e) => e.status === "running").length,
+      noAdp: rows.filter((r) => r.no_adp),
     };
   }
 
   const MODES = {
-    tuned: { label: "Tuned", value: (e) => e.best_metrics.adp_score, title: "adp_score of the best config of each sweep" },
-    default: { label: "Default config", value: (e) => (e.default_metrics ? e.default_metrics.adp_score : null), title: "adp_score of the default config of each system" },
-    gain: { label: "Gain", value: (e) => (e.tuned ? e.gain : null), title: "adp_score gained by tuning (best − default); Velox + SPIDER is not tuned" },
+    tuned: { label: "Tuned", metrics: (e) => e.best_metrics, title: "Best config of each sweep" },
+    default: { label: "Default config", metrics: (e) => e.default_metrics, title: "Default config of each system (no selection on test labels)" },
   };
 
-  function cellValue(row, ds, mode) {
-    const e = row.cells[ds];
-    if (!e || e.status !== "done") return null;
-    const v = MODES[mode].value(e);
-    return isNum(v) ? v : null;
+  const metricsOf = (e, mode) => (e && e.status === "done" ? MODES[mode].metrics(e) || null : null);
+  const scoreOf = (e, mode) => { const m = metricsOf(e, mode); return m && isNum(m.adp_score) ? m.adp_score : null; };
+
+  // Ladder of one dataset: systems with a score, by adp_score, ties broken by discrimination
+  // (as the selection of the sweeps); equal on both, they share the rank. Then the systems
+  // without a score, by status.
+  function datasetLadder(model, d, mode, family) {
+    const rows = model.rows.filter((r) => family === "all" || r.family === family);
+    const scored = [], rest = [];
+    for (const r of rows) {
+      const e = r.cells[d];
+      const v = scoreOf(e, mode);
+      if (isNum(v)) {
+        const disc = metricsOf(e, mode).discrimination;
+        scored.push({ row: r, e, v, disc: isNum(disc) ? disc : -Infinity });
+      } else {
+        const status = e ? (e.status === "done" ? "no_score" : e.status) : "none";
+        if (r.no_adp && status !== "running") rest.push({ row: r, e, status: "no_adp" });
+        else rest.push({ row: r, e, status });
+      }
+    }
+    scored.sort((a, b) => b.v - a.v || b.disc - a.disc || a.row.name.localeCompare(b.row.name));
+    scored.forEach((x, i) => {
+      const p = scored[i - 1];
+      x.rank = p && p.v === x.v && p.disc === x.disc ? p.rank : i + 1;
+      x.tied = (p && p.v === x.v) || (scored[i + 1] && scored[i + 1].v === x.v);
+    });
+    const order = { running: 0, pending: 1, failed: 2, no_score: 3, no_adp: 4, none: 5 };
+    rest.sort((a, b) => order[a.status] - order[b.status] || a.row.name.localeCompare(b.row.name));
+    return { scored, rest };
   }
 
-  function rowMean(row, mode) {
-    const vals = row.done.map((d) => cellValue(row, d, mode)).filter(isNum);
-    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-  }
-
-  // Ranking: systems with all datasets first, by mean; then the others, by their mean over the
-  // datasets they have (provisional). Ties: more datasets, then name.
-  function ladder(model, mode, family) {
-    const n = model.datasets.length;
-    const rows = model.ranked.filter((r) => family === "all" || r.family === family)
-      .map((r) => ({ row: r, mean: rowMean(r, mode), complete: r.done.length === n }));
-    const cmp = (a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity) || b.row.done.length - a.row.done.length || a.row.name.localeCompare(b.row.name);
-    const complete = rows.filter((x) => x.complete).sort(cmp);
-    const partial = rows.filter((x) => !x.complete).sort(cmp);
-    complete.forEach((x, i) => (x.rank = i + 1));
-    partial.forEach((x, i) => (x.rank = complete.length + i + 1));
-    return { complete, partial };
-  }
-
-  // Rank of each system on each dataset (1 = best), for the medals of the cells
-  function datasetRanks(rows, model, mode) {
+  // Rank of each system on each dataset, for the overview and the detail panel
+  function allRanks(model, mode, family) {
     const out = {};
     for (const d of model.datasets) {
-      const vals = rows.map((x) => [x.row.id, cellValue(x.row, d, mode)]).filter(([, v]) => isNum(v));
-      vals.sort((a, b) => b[1] - a[1]);
       out[d] = {};
-      let rank = 0, prev = null;
-      vals.forEach(([id, v], i) => {
-        if (prev === null || v < prev - 1e-12) rank = i + 1;
-        prev = v;
-        out[d][id] = { rank, of: vals.length };
-      });
+      const { scored } = datasetLadder(model, d, mode, family);
+      for (const x of scored) out[d][x.row.id] = { rank: x.rank, of: scored.length };
     }
     return out;
+  }
+
+  // Mean view: systems with all datasets first, by their mean adp_score; then the others, by
+  // their mean over the datasets they have (provisional). Ties: more datasets, then name.
+  function meanLadder(model, mode, family) {
+    const n = model.datasets.length;
+    const rows = model.rows.filter((r) => family === "all" || r.family === family);
+    const scored = [], rest = [];
+    for (const r of rows) {
+      const vals = model.datasets.map((d) => scoreOf(r.cells[d], mode)).filter(isNum);
+      if (vals.length) scored.push({ row: r, v: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length, complete: vals.length === n });
+      else {
+        const sts = model.datasets.map((d) => (r.cells[d] ? r.cells[d].status : "none"));
+        const status = sts.includes("running") ? "running" : r.no_adp ? "no_adp" : sts.includes("pending") ? "pending" : sts.includes("failed") ? "failed" : "none";
+        rest.push({ row: r, status });
+      }
+    }
+    const cmp = (a, b) => b.v - a.v || b.count - a.count || a.row.name.localeCompare(b.row.name);
+    const complete = scored.filter((x) => x.complete).sort(cmp);
+    const partial = scored.filter((x) => !x.complete).sort(cmp);
+    complete.concat(partial).forEach((x, i) => (x.rank = i + 1));
+    const order = { running: 0, pending: 1, failed: 2, no_adp: 3, none: 4 };
+    rest.sort((a, b) => order[a.status] - order[b.status] || a.row.name.localeCompare(b.row.name));
+    return { complete, partial, rest };
   }
 
   // ------------------------------------------------------------------ tooltip
@@ -256,9 +277,20 @@
 
   // ------------------------------------------------------------------ widget
 
+  const STATUS = {
+    running: ["running", "Sweep running"],
+    pending: ["pending", "Sweep not started yet"],
+    failed: ["failed", "Every config of the sweep failed"],
+    no_score: ["no score", "No adp_score for this config"],
+    no_adp: ["no adp_score", "The evaluation of this system produces no adp_score"],
+    none: ["no sweep", "No sweep for this dataset"],
+  };
+  const MEAN = "__mean__";
+
   function render(root, model) {
-    const state = { mode: "tuned", family: "all", sort: { key: "rank", dir: 1 } };
+    const state = { mode: "tuned", family: "all", ds: MEAN };
     const meta = model.data.meta;
+    const N = model.datasets.length;
     root.replaceChildren();
 
     // Header strip: what produced the numbers
@@ -281,6 +313,22 @@
         h("span", { class: "pm-lb-meta__value", text: `${model.finished}/${model.total}` }),
         h("span", { class: "pm-lb-meta__bar" }, h("span", { style: { width: `${(progress * 100).toFixed(1)}%` } })))));
 
+    // Tabs: the mean over all datasets (default), then one ladder per dataset
+    const tabs = h("div", { class: "pm-lb-dstabs", role: "tablist", "aria-label": "Ladder" });
+    const nDone = (d) => model.rows.filter((r) => r.cells[d] && r.cells[d].status === "done").length;
+    tabs.appendChild(h("button", {
+      type: "button", role: "tab", class: "pm-lb-dstab pm-lb-dstab--mean", "data-ds": MEAN,
+      "aria-selected": "true", title: `Mean adp_score over the ${N} datasets`, onclick: () => selectDs(MEAN),
+    }, h("span", { class: "pm-lb-dslabel" }, h("span", { text: "All datasets" }), h("small", { text: "mean" }))));
+    tabs.appendChild(h("span", { class: "pm-lb-dstabs__sep", "aria-hidden": "true" }));
+    for (const d of model.datasets) {
+      tabs.appendChild(h("button", {
+        type: "button", role: "tab", class: "pm-lb-dstab", "data-ds": d, "aria-selected": "false", title: d,
+        onclick: () => selectDs(d),
+      }, dsLabel(d), h("span", { class: "pm-lb-dstab__n", "data-tip": `${d}\n${nDone(d)} system${nDone(d) === 1 ? "" : "s"} with results`, text: nDone(d) })));
+    }
+    root.appendChild(h("div", { class: "pm-lb-dstabs-wrap" }, tabs));
+
     // Controls
     const seg = (name, options, get, set) => h("div", { class: "pm-lb-seg", role: "radiogroup", "aria-label": name },
       options.map(([value, label, title]) => h("button", {
@@ -292,213 +340,185 @@
           draw();
         },
       }, label)));
-    const families = new Set(model.ranked.map((r) => r.family));
-    const legend = h("div", { class: "pm-lb-legend", "aria-hidden": "true" });
+    const families = new Set(model.rows.map((r) => r.family));
     root.appendChild(h("div", { class: "pm-lb-controls" },
       seg("Scores", Object.entries(MODES).map(([k, m]) => [k, m.label, m.title]), () => state.mode, (v) => (state.mode = v)),
-      families.size > 1 ? seg("Family", [["all", "All"], ["prov", "Provenance"], ["net", "Network"]], () => state.family, (v) => (state.family = v)) : null,
-      legend));
+      families.size > 1 ? seg("Family", [["all", "All"], ["prov", "Provenance"], ["net", "Network"]], () => state.family, (v) => (state.family = v)) : null));
 
-    const scroller = h("div", { class: "pm-lb-scroll" });
+    const board = h("div", { class: "pm-lb-board" });
     const caption = h("p", { class: "pm-lb-caption" });
-    const after = h("div", { class: "pm-lb-after" });
-    const otherBox = h("div", {});
-    root.append(scroller, caption, after, otherBox);
-    let otherOpen = false;
+    root.append(board, caption);
 
-    // Datasets swept but not ranked: a collapsed table of their own, without ranks or means
-    function drawOthers(mode) {
-      otherBox.replaceChildren();
-      const rows = model.ranked.concat(model.waiting)
-        .filter((r) => r.otherDone.length && (state.family === "all" || r.family === state.family))
-        .sort((a, b) => a.name.localeCompare(b.name));
-      if (!model.others.length || !rows.length) return;
-      const table = h("table", { class: "pm-lb-table pm-lb-table--other" },
-        h("thead", {}, h("tr", {},
-          h("th", { scope: "col", class: "pm-lb-col-sys" }, h("span", { class: "pm-lb-sort pm-lb-sort--static", text: "System" })),
-          model.others.map((d) => h("th", { scope: "col", class: "pm-lb-col-ds" }, h("span", { class: "pm-lb-sort pm-lb-sort--static" }, dsLabel(d)))))),
-        h("tbody", {}, rows.map((r) => {
-          const open = () => openDetail(root, model, r, state.mode, r.done[0] || r.otherDone[0]);
-          return h("tr", { class: "pm-lb-row", tabindex: "0", "aria-label": `${r.name}, open details`, onclick: open,
-            onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
-            h("th", { scope: "row", class: "pm-lb-col-sys" }, h("span", { class: "pm-lb-sys" },
-              h("span", { class: `pm-lb-fam pm-lb-fam--${r.family}` }), h("span", { class: "pm-lb-sys__name", text: r.name }),
-              icon("chevron", "pm-lb-sys__chev"))),
-            model.others.map((d) => dsCell(r, d, mode, null)));
+    function selectDs(d) {
+      state.ds = d;
+      tabs.querySelectorAll(".pm-lb-dstab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.ds === d)));
+      const t = tabs.querySelector(`[data-ds="${d}"]`);
+      if (t && t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "nearest" });
+      draw();
+    }
+
+    const rankCell = (rank, medal, provisional, tipText) => h("span", { class: "pm-lb-lrow__rank" }, medal
+      ? h("span", { class: `pm-lb-medal pm-lb-medal--${rank}`, text: rank })
+      : h("span", { class: `pm-lb-rank${provisional ? " is-provisional" : ""}`, "data-tip": tipText || null, text: rank }));
+
+    const sysCell = (r, extra) => h("span", { class: "pm-lb-lrow__sys" },
+      h("span", { class: `pm-lb-fam pm-lb-fam--${r.family}`, title: r.family === "net" ? "Network IDS" : "Provenance IDS" }),
+      h("span", { class: "pm-lb-sys__name", text: r.name }),
+      r.tuned ? null : h("span", { class: "pm-lb-badge", "data-tip": "Not tuned\nHyperparameters of the SPIDER paper", text: "untuned" }),
+      extra);
+
+    const scoreCell = (v, decimals) => h("span", { class: "pm-lb-lrow__score" },
+      h("span", { class: "pm-lb-bar" }, h("span", { style: { width: `${Math.max(0.5, Math.min(1, v) * 100)}%` } })),
+      h("strong", { class: "pm-lb-lrow__v", text: f3(v) }));
+
+    const rowAttrs = (label, open, cls) => ({
+      class: `pm-lb-lrow ${cls || ""}`, tabindex: "0", role: "button", "aria-label": `${label}. Open details`,
+      onclick: open, onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } },
+    });
+
+    function hpInline(e) {
+      const chip = (label, p) => {
+        const changed = p && String(p.default) !== String(p.tuned);
+        return h("span", { class: `pm-lb-hpi${changed ? " is-changed" : ""}`, "data-tip": p ? `${label}\n${changed ? `default ${fmtHp(p.default)} → ${fmtHp(p.tuned)}` : "default value"}` : null },
+          h("span", { class: "pm-lb-hpi__k", text: label }), h("span", { class: "pm-lb-hpi__v", text: p ? fmtHp(p.tuned) : "–" }));
+      };
+      const hid = e.hp.node_hid_dim, out = e.hp.node_out_dim;
+      const width = h("span", { class: `pm-lb-hpi${String(hid.default) !== String(hid.tuned) || String(out.default) !== String(out.tuned) ? " is-changed" : ""}`,
+        "data-tip": `node_hid_dim / node_out_dim\ndefault ${fmtHp(hid.default)} / ${fmtHp(out.default)}` },
+        h("span", { class: "pm-lb-hpi__k", text: "hid/out" }), h("span", { class: "pm-lb-hpi__v", text: `${fmtHp(hid.tuned)}/${fmtHp(out.tuned)}` }));
+      return [
+        chip("lr", e.hp.lr), width,
+        e.hp.num_epochs && String(e.hp.num_epochs.default) !== String(e.hp.num_epochs.tuned) ? chip("epochs", e.hp.num_epochs) : null,
+        !e.tuned ? h("span", { class: "pm-lb-keptchip", "data-tip": "Not tuned\nHyperparameters of the SPIDER paper", text: "SPIDER paper" })
+          : e.default_kept ? h("span", { class: "pm-lb-keptchip", "data-tip": "Default kept\nNo config of the sweep beat the default", text: "default kept" }) : null,
+      ];
+    }
+
+    // One row of a dataset ladder
+    function ladderRow(x, mode) {
+      const r = x.row, e = x.e, m = metricsOf(e, mode);
+      const open = () => openDetail(root, model, r, state.ds);
+      const gain = mode === "tuned" && e.tuned && isNum(e.gain)
+        ? h("span", { class: `pm-lb-gain${e.gain > 0 ? " is-up" : ""}`, "data-tip": `Gain from tuning\ndefault config ${f3(e.default_metrics && e.default_metrics.adp_score)} → ${f3(e.best_metrics.adp_score)}`, text: signed(e.gain) })
+        : h("span", { class: "pm-lb-gain is-none", text: "" });
+      return h("li", rowAttrs(`Rank ${x.rank}: ${r.name}, adp_score ${f3(x.v)}`, open, x.rank <= 3 ? `is-top is-top-${x.rank}` : ""),
+        rankCell(x.rank, x.rank <= 3),
+        sysCell(r, x.tied ? h("span", { class: "pm-lb-tie", "data-tip": "Tie on adp_score\nBroken by discrimination", text: "tie" }) : null),
+        scoreCell(x.v),
+        h("span", { class: "pm-lb-lrow__gain" }, gain),
+        h("span", { class: "pm-lb-lrow__sub" },
+          h("span", { class: "pm-lb-lrow__hp" }, mode === "tuned" ? hpInline(e)
+            : h("span", { class: "pm-lb-hint-inline", text: e.tuned ? `default config (${e.default})` : "SPIDER paper hyperparameters" })),
+          h("span", { class: "pm-lb-lrow__metrics" },
+            h("span", { "data-tip": "Discrimination\nTie-break of the ranking" }, h("small", { text: "discr." }), f3(m.discrimination)),
+            h("span", {}, h("small", { text: "AUC" }), f3(m.auc)),
+            h("span", {}, h("small", { text: "epoch" }), isNum(m.epoch) ? String(m.epoch) : "–"))),
+        icon("chevron", "pm-lb-lrow__chev"));
+    }
+
+    // One row of the mean ladder: the mean, and a heatmap strip of the datasets
+    function meanRow(x, mode, ranks) {
+      const r = x.row;
+      const open = () => openDetail(root, model, r);
+      const medal = x.complete && x.rank <= 3;
+      const cover = h("span", {
+        class: `pm-lb-cover${x.complete ? " is-full" : ""}`,
+        "data-tip": `${r.name}: ${x.count} of ${N} datasets${x.complete ? "" : "\nProvisional: mean over these datasets only"}`,
+      }, `${x.count}/${N}`);
+      const strip = h("span", { class: "pm-lb-strip" }, model.datasets.map((d) => {
+        const e = r.cells[d], v = scoreOf(e, mode), rk = ranks[d] && ranks[d][r.id];
+        if (!isNum(v)) {
+          const st = r.no_adp && (!e || e.status !== "running") ? "no_adp" : e ? (e.status === "done" ? "no_score" : e.status) : "none";
+          return h("span", { class: `pm-lb-strip__cell is-${st}`, "data-tip": `${r.name} · ${d}\n${(STATUS[st] || [st, st])[1]}` },
+            st === "running" ? h("span", { class: "pm-lb-pulse" }) : null);
+        }
+        return h("span", {
+          class: `pm-lb-strip__cell pm-lb-heat--score${v > 0.55 ? " is-hi" : ""}`, style: { "--t": Math.max(0, Math.min(1, v)).toFixed(3) },
+          "data-tip": `${r.name} · ${d}\nadp_score ${f3(v)}${rk ? `\nrank ${rk.rank} of ${rk.of} on ${d}` : ""}\nClick for the ladder of ${d}`,
+          onclick: (ev) => { ev.stopPropagation(); selectDs(d); },
+        }, h("span", { text: f2(v) }), rk && rk.rank <= 3 && rk.of > 1 ? h("i", { class: `pm-lb-dot pm-lb-dot--${rk.rank}` }) : null);
+      }));
+      return h("li", rowAttrs(`${x.complete ? "Rank" : "Provisional rank"} ${x.rank}: ${r.name}, mean adp_score ${f3(x.v)} over ${x.count} of ${N} datasets`, open,
+        `pm-lb-lrow--mean${medal ? ` is-top is-top-${x.rank}` : ""}${x.complete ? "" : " is-partial"}`),
+        rankCell(x.rank, medal, !x.complete, x.complete ? null : `Provisional\n${x.count} of ${N} datasets`),
+        sysCell(r),
+        scoreCell(x.v),
+        h("span", { class: "pm-lb-lrow__gain" }, cover),
+        h("span", { class: "pm-lb-lrow__sub" }, strip),
+        icon("chevron", "pm-lb-lrow__chev"));
+    }
+
+    function restBox(rest, title) {
+      if (!rest.length) return null;
+      const groups = {};
+      for (const x of rest) (groups[x.status] = groups[x.status] || []).push(x);
+      return h("div", { class: "pm-lb-restwrap" }, h("p", { class: "pm-lb-rest__title", text: title }),
+        h("div", { class: "pm-lb-rest" }, Object.keys(groups).map((st) => {
+          const [label, tipText] = STATUS[st] || [st, st];
+          return h("div", { class: "pm-lb-rest__group" },
+            h("span", { class: `pm-lb-rest__label pm-lb-rest__label--${st}`, "data-tip": `${label}\n${tipText}` }, st === "running" ? h("span", { class: "pm-lb-pulse" }) : null, label),
+            groups[st].map((x) => h("button", {
+              type: "button", class: `pm-lb-pill pm-lb-pill--${st}`,
+              "data-tip": `${x.row.name}\n${st === "no_adp" && x.row.no_adp ? x.row.no_adp : tipText}`,
+              onclick: () => x.row.done.length && openDetail(root, model, x.row),
+            }, h("span", { class: `pm-lb-fam pm-lb-fam--${x.row.family}` }), x.row.name)));
         })));
-      const det = h("details", { class: "pm-lb-other", ontoggle: (e) => (otherOpen = e.currentTarget.open) },
-        h("summary", {}, h("strong", { text: "Other datasets" }),
-          h("span", { class: "pm-lb-badge", text: "not ranked" }),
-          h("span", { class: "pm-lb-other__sub", text: `${model.others.join(", ")}: results of the sweeps so far, outside the ranking and its mean` })),
-        h("div", { class: "pm-lb-scroll" }, table));
-      if (otherOpen) det.open = true;
-      otherBox.appendChild(det);
     }
 
-    // Awaiting and excluded systems
-    function drawAfter() {
-      after.replaceChildren();
-      const waiting = model.waiting.filter((r) => state.family === "all" || r.family === state.family);
-      if (waiting.length) {
-        after.appendChild(h("div", { class: "pm-lb-after__group" },
-          h("span", { class: "pm-lb-after__label", text: "Awaiting results" }),
-          waiting.map((r) => h("span", {
-            class: `pm-lb-pill pm-lb-pill--${r.running ? "running" : "queued"}`,
-            "data-tip": `${r.name}\n${r.running ? `${r.running} dataset${r.running > 1 ? "s" : ""} running` : "queued"}${r.failed ? `\n${r.failed} failed` : ""}`,
-          }, r.running ? h("span", { class: "pm-lb-pulse" }) : null, r.name))));
+    function drawMean(mode) {
+      const { complete, partial, rest } = meanLadder(model, mode, state.family);
+      const ranks = allRanks(model, mode, state.family);
+      const all = complete.concat(partial);
+      board.appendChild(h("div", { class: "pm-lb-board__head" },
+        h("h3", { text: "All datasets" }),
+        h("span", { class: "pm-lb-hint", text: `mean adp_score over the ${N} datasets · ${MODES[mode].title.toLowerCase()}` })));
+      const list = h("ol", { class: "pm-lb-ladder pm-lb-ladder--mean" });
+      if (all.length) {
+        list.appendChild(h("li", { class: "pm-lb-lrow pm-lb-lrow--mean pm-lb-lrow--head", "aria-hidden": "true" },
+          h("span", { class: "pm-lb-lrow__sub" }, h("span", { class: "pm-lb-strip" },
+            model.datasets.map((d) => h("button", { type: "button", tabindex: "-1", class: "pm-lb-strip__label", title: `Ladder of ${d}`, onclick: () => selectDs(d) },
+              h("span", { class: "is-long" }, dsLabel(d)), h("span", { class: "is-short" }, dsLabel(shortDs(d)))))))));
+      } else list.appendChild(h("li", { class: "pm-lb-empty", text: "No finished sweep yet." }));
+      const divider = (strong, text) => h("li", { class: "pm-lb-ldivider" }, h("strong", { text: strong }), h("span", { text }));
+      if (complete.length) {
+        if (partial.length) list.appendChild(divider(`All ${N} datasets`, "ranked by their mean adp_score"));
+        complete.forEach((x) => list.appendChild(meanRow(x, mode, ranks)));
       }
-      if (model.excluded.length) {
-        after.appendChild(h("div", { class: "pm-lb-after__group" },
-          h("span", { class: "pm-lb-after__label", text: "Not ranked" }),
-          model.excluded.map((s) => h("span", { class: "pm-lb-pill pm-lb-pill--excluded", "data-tip": `${s.name}\n${s.excluded}` }, s.name, h("small", { text: s.excluded })))));
+      if (partial.length) {
+        list.appendChild(divider(complete.length ? "Partial coverage" : `No system has all ${N} datasets yet`,
+          complete.length ? "provisional order: mean over the datasets finished so far" : "provisional order, by the mean over the datasets finished so far; medals go to systems with all datasets"));
+        partial.forEach((x) => list.appendChild(meanRow(x, mode, ranks)));
       }
+      board.appendChild(list);
+      const box = restBox(rest, "No results yet");
+      if (box) board.appendChild(box);
+      caption.replaceChildren(
+        h("span", { text: `Mean of the ${mode === "tuned" ? "best-config" : "default-config"} adp_score over the ${N} datasets. Systems with all ${N} come first; the others follow by their mean so far, with their coverage. Each cell is the adp_score on one dataset: click it for that dataset's ladder, or click a system for its details. ` }),
+        h("span", { class: "pm-lb-key" },
+          h("span", {}, h("i", { class: "pm-lb-dot pm-lb-dot--1" }), h("i", { class: "pm-lb-dot pm-lb-dot--2" }), h("i", { class: "pm-lb-dot pm-lb-dot--3" }), " top 3 on the dataset"),
+          h("span", {}, h("i", { class: "pm-lb-legend__ramp pm-lb-legend__ramp--score" }), " adp_score 0 → 1"),
+          h("span", {}, h("i", { class: "pm-lb-strip__cell is-pending pm-lb-key__cell" }), " no result yet")));
     }
 
-    function heatStyle(v, mode) {
-      if (!isNum(v)) return null;
-      const t = mode === "gain" ? Math.min(1, Math.max(0, v / 0.5)) : Math.min(1, Math.max(0, v));
-      return { "--t": t.toFixed(3) };
+    function drawDataset(d, mode) {
+      const { scored, rest } = datasetLadder(model, d, mode, state.family);
+      board.appendChild(h("div", { class: "pm-lb-board__head" },
+        h("h3", { text: d }),
+        h("span", { class: "pm-lb-hint", text: `${scored.length} system${scored.length === 1 ? "" : "s"} with results · ${MODES[mode].title.toLowerCase()}` })));
+      const list = h("ol", { class: "pm-lb-ladder" });
+      if (!scored.length) list.appendChild(h("li", { class: "pm-lb-empty", text: "No finished sweep on this dataset yet." }));
+      scored.forEach((x) => list.appendChild(ladderRow(x, mode)));
+      board.appendChild(list);
+      const box = restBox(rest, "Not ranked on this dataset");
+      if (box) board.appendChild(box);
+      caption.replaceChildren(h("span", { text: `Ranked by ${mode === "tuned" ? "the adp_score of the best config of each sweep" : "the adp_score of the default config"}; ties broken by discrimination. Click a system for its tuned hyperparameters, metrics, config and command.` }));
     }
 
     function draw() {
       hideTip();
-      const mode = state.mode;
-      const { complete, partial } = ladder(model, mode, state.family);
-      const all = complete.concat(partial);
-      const dsRanks = datasetRanks(all, model, mode);
-      legend.replaceChildren(
-        h("span", { text: mode === "gain" ? "+0" : "0" }),
-        h("span", { class: `pm-lb-legend__ramp pm-lb-legend__ramp--${mode === "gain" ? "gain" : "score"}` }),
-        h("span", { text: mode === "gain" ? "+0.5" : "1" }),
-        h("span", { class: "pm-lb-legend__name", text: mode === "gain" ? "adp gain" : "adp_score" }));
-
-      // Sorting
-      let ordered, grouped = state.sort.key === "rank";
-      if (grouped) ordered = state.sort.dir === 1 ? all : all.slice().reverse();
-      else {
-        const key = state.sort.key;
-        const val = (x) => (key === "mean" ? x.mean : key === "name" ? null : cellValue(x.row, key, mode));
-        ordered = all.slice().sort((a, b) => {
-          if (key === "name") return state.sort.dir * a.row.name.localeCompare(b.row.name);
-          const va = val(a), vb = val(b);
-          if (!isNum(va) && !isNum(vb)) return a.rank - b.rank;
-          if (!isNum(va)) return 1;
-          if (!isNum(vb)) return -1;
-          return state.sort.dir * (vb - va) || a.rank - b.rank;
-        });
-      }
-
-      const th = (key, label, cls, title) => {
-        const active = state.sort.key === key;
-        const dirAttr = active ? (state.sort.dir === 1 ? (key === "name" ? "ascending" : "descending") : (key === "name" ? "descending" : "ascending")) : "none";
-        return h("th", { scope: "col", class: `${cls || ""}${active ? " is-sorted" : ""}`, "aria-sort": dirAttr },
-          h("button", {
-            type: "button", class: "pm-lb-sort", title: title || `Sort by ${typeof label === "string" ? label : key}`,
-            onclick: () => {
-              state.sort = active ? { key, dir: -state.sort.dir } : { key, dir: 1 };
-              draw();
-            },
-          }, typeof label === "string" ? h("span", { text: label }) : label, icon(active ? (state.sort.dir === 1 ? "down" : "up") : "sort", "pm-lb-sort__icon")));
-      };
-
-      const table = h("table", { class: "pm-lb-table" });
-      table.appendChild(h("thead", {}, h("tr", {},
-        th("rank", "#", "pm-lb-col-rank", "Sort by rank (systems with all datasets first)"),
-        th("name", "System", "pm-lb-col-sys"),
-        th("mean", "Mean", "pm-lb-col-mean", `Sort by the mean ${mode === "gain" ? "gain" : "adp_score"} over the datasets`),
-        model.datasets.map((d) => th(d, dsLabel(d), "pm-lb-col-ds", `Sort by ${d}`)))));
-      const tbody = h("tbody", {});
-      table.appendChild(tbody);
-
-      const ncol = 3 + model.datasets.length;
-      const divider = (text, sub) => h("tr", { class: "pm-lb-divider" }, h("td", { colspan: ncol },
-        h("span", { class: "pm-lb-divider__inner" }, h("strong", { text }), sub ? h("span", { text: sub }) : null)));
-
-      if (!all.length) tbody.appendChild(h("tr", {}, h("td", { colspan: ncol, class: "pm-lb-empty", text: "No finished sweep yet." })));
-      ordered.forEach((x, i) => {
-        if (grouped) {
-          const first = state.sort.dir === 1 ? i === 0 : i === 0;
-          const boundary = i > 0 && ordered[i - 1].complete !== x.complete;
-          if ((first || boundary) && !x.complete && partial.length)
-            tbody.appendChild(divider("Incomplete coverage", "provisional order: mean over the datasets finished so far"));
-          if ((first || boundary) && x.complete && partial.length)
-            tbody.appendChild(divider("All datasets", `ranked by the mean over the ${model.datasets.length} datasets`));
-        }
-        tbody.appendChild(rowEl(x, mode, dsRanks));
-      });
-      scroller.replaceChildren(table);
-
-      const n = model.datasets.length;
-      caption.replaceChildren(
-        h("span", { text: `${MODES[mode].title}. ` }),
-        h("span", { text: `Ranked by the mean over the ${n} datasets; systems that do not have all ${n} yet come after, by their mean so far. Click a system for its tuned hyperparameters, configs and commands.` }),
-        h("span", { class: "pm-lb-key" },
-          mode !== "gain" ? h("span", {}, h("i", { class: "pm-lb-dot pm-lb-dot--1" }), h("i", { class: "pm-lb-dot pm-lb-dot--2" }), h("i", { class: "pm-lb-dot pm-lb-dot--3" }), " top 3 on the dataset") : null,
-          mode === "tuned" ? h("span", {}, h("i", { class: "pm-lb-kept" }), " default config kept") : null,
-          h("span", {}, h("i", { class: "pm-lb-cover__ring pm-lb-key__ring", style: { "--p": "0.6" } }), " coverage, when incomplete")));
-      drawAfter();
-      drawOthers(mode);
-    }
-
-    function rowEl(x, mode, dsRanks) {
-      const r = x.row, n = model.datasets.length;
-      const open = () => openDetail(root, model, r, state.mode);
-      let rankCell;
-      if (x.complete && x.rank <= 3 && mode !== "gain") rankCell = h("span", { class: `pm-lb-medal pm-lb-medal--${x.rank}`, "aria-label": `Rank ${x.rank}`, text: x.rank });
-      else rankCell = h("span", { class: `pm-lb-rank${x.complete ? "" : " is-provisional"}`, "data-tip": x.complete ? null : `Provisional\n${r.done.length} of ${n} datasets`, text: x.rank });
-
-      const cover = h("span", {
-        class: `pm-lb-cover${r.done.length === n ? " is-full" : ""}`,
-        "data-tip": `${r.name}: ${r.done.length} of ${n} datasets${r.running ? `\n${r.running} running` : ""}${r.failed ? `\n${r.failed} failed` : ""}`,
-      }, h("span", { class: "pm-lb-cover__ring", style: { "--p": (r.done.length / n).toFixed(3) } }), `${r.done.length}/${n}`);
-
-      const tr = h("tr", {
-        class: `pm-lb-row${x.complete ? "" : " is-incomplete"}`, tabindex: "0",
-        "aria-label": `${r.name}, open details`,
-        onclick: open, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } },
-      },
-        h("td", { class: "pm-lb-col-rank" }, rankCell),
-        h("th", { scope: "row", class: "pm-lb-col-sys" },
-          h("span", { class: "pm-lb-sys" },
-            h("span", { class: `pm-lb-fam pm-lb-fam--${r.family}`, title: r.family === "net" ? "Network IDS" : "Provenance IDS" }),
-            h("span", { class: "pm-lb-sys__text" },
-              h("span", { class: "pm-lb-sys__name", text: r.name }),
-              r.done.length < n || !r.tuned ? h("span", { class: "pm-lb-sys__sub" }, r.done.length < n ? cover : null,
-                r.tuned ? null : h("span", { class: "pm-lb-badge", "data-tip": "Not tuned\nHyperparameters of the SPIDER paper", text: "untuned" })) : null),
-            icon("chevron", "pm-lb-sys__chev"))),
-        h("td", { class: "pm-lb-col-mean" },
-          h("span", { class: "pm-lb-mean" },
-            h("span", { class: "pm-lb-mean__v", text: mode === "gain" ? signed(x.mean) : f3(x.mean) }),
-            h("span", { class: `pm-lb-mean__bar pm-lb-mean__bar--${mode === "gain" ? "gain" : "score"}` },
-              h("span", { style: { width: `${isNum(x.mean) ? Math.max(0, Math.min(1, mode === "gain" ? x.mean / 0.5 : x.mean)) * 100 : 0}%` } })))),
-        model.datasets.map((d) => dsCell(r, d, mode, dsRanks)));
-      return tr;
-    }
-
-    function dsCell(r, d, mode, dsRanks) {
-      const e = r.cells[d];
-      if (!e || e.status !== "done") {
-        const st = e ? e.status : "none";
-        const label = { running: "running", queued: "queued", failed: "failed", none: "–" }[st] || st;
-        return h("td", { class: `pm-lb-cell pm-lb-cell--${st}`, "data-tip": `${r.name} · ${d}\n${st === "failed" ? "the sweep finished without any adp_score" : st === "running" ? "sweep running" : st === "queued" ? "sweep queued" : "no sweep"}` },
-          st === "running" ? h("span", { class: "pm-lb-pulse" }) : null, h("span", { class: "pm-lb-cell__state", text: label }));
-      }
-      const v = cellValue(r, d, mode);
-      if (mode === "gain" && !e.tuned)
-        return h("td", { class: "pm-lb-cell pm-lb-cell--none", "data-tip": `${r.name} · ${d}\nnot tuned: no gain` }, h("span", { class: "pm-lb-cell__state", text: "–" }));
-      const rk = dsRanks && dsRanks[d] ? dsRanks[d][r.id] : null;
-      const b = e.best_metrics, df = e.default_metrics || {};
-      const lines = [
-        `${r.name} · ${d}`,
-        `adp_score ${f3(b.adp_score)}${e.tuned ? `  (default config ${f3(df.adp_score)}, ${signed(e.gain)})` : "  (SPIDER paper hyperparameters)"}`,
-        e.tuned ? (e.default_kept ? "default config kept" : `lr ${fmtHp(e.hp.lr.tuned)} · hid ${fmtHp(e.hp.node_hid_dim.tuned)} · out ${fmtHp(e.hp.node_out_dim.tuned)}`) : `lr ${fmtHp(e.hp.lr.tuned)} · hid ${fmtHp(e.hp.node_hid_dim.tuned)} · out ${fmtHp(e.hp.node_out_dim.tuned)}`,
-        `discrimination ${f3(b.discrimination)} · AUC ${f3(b.auc)}`,
-        rk ? `rank ${rk.rank} of ${rk.of} on this dataset` : null,
-      ].filter(Boolean);
-      const medal = rk && rk.rank <= 3 && rk.of > 1 && mode !== "gain" && isNum(v) && v > 0 ? h("span", { class: `pm-lb-dot pm-lb-dot--${rk.rank}`, "aria-label": `rank ${rk.rank} on ${d}` }) : null;
-      const kept = mode === "tuned" && e.tuned && e.default_kept ? h("span", { class: "pm-lb-kept", title: "default config kept" }) : null;
-      return h("td", { class: `pm-lb-cell pm-lb-heat pm-lb-heat--${mode === "gain" ? "gain" : "score"}${isNum(v) && (mode === "gain" ? v / 0.5 : v) > 0.55 ? " is-hi" : ""}`, style: heatStyle(v, mode), "data-tip": lines.join("\n") },
-        h("span", { class: "pm-lb-cell__v", text: isNum(v) ? (mode === "gain" ? signed(v) : f3(v)) : "n/a" }), medal, kept);
+      board.replaceChildren();
+      if (state.ds === MEAN) drawMean(state.mode);
+      else drawDataset(state.ds, state.mode);
     }
 
     draw();
@@ -506,23 +526,27 @@
 
   // ------------------------------------------------------------------ detail panel
 
-  function openDetail(root, model, row, mode, first) {
+  function openDetail(root, model, row, first) {
     const old = root.querySelector("dialog.pm-lb-dialog");
     if (old) old.remove();
     hideTip();
     const n = model.datasets.length;
     const dsDone = row.done;
-    const dsOther = row.otherDone;
-    let current = first || dsDone[0] || dsOther[0];
+    let current = first && dsDone.includes(first) ? first : dsDone[0];
 
     const dlg = h("dialog", { class: "pm-lb-dialog", "aria-labelledby": "pm-lb-dlg-title" });
     const close = () => dlg.close();
     dlg.addEventListener("close", () => dlg.remove());
     dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
 
-    const means = Object.fromEntries(Object.keys(MODES).map((m) => [m, rowMean(row, m)]));
-    const { complete, partial } = ladder(model, "tuned", "all");
-    const me = complete.concat(partial).find((x) => x.row.id === row.id);
+    // Ranks on each dataset (all systems, tuned scores)
+    const ranks = allRanks(model, "tuned", "all");
+    const rankOf = (d) => ranks[d] && ranks[d][row.id];
+    const ranked = dsDone.map(rankOf).filter(Boolean);
+    const best = ranked.length ? Math.min(...ranked.map((r) => r.rank)) : null;
+    const bestDs = dsDone.filter((d) => rankOf(d) && rankOf(d).rank === best);
+    const podiums = ranked.filter((r) => r.rank <= 3).length;
+    const helped = dsDone.filter((d) => row.cells[d].tuned && !row.cells[d].default_kept).length;
 
     const head = h("header", { class: "pm-lb-dlg__head" },
       h("div", { class: "pm-lb-dlg__title" },
@@ -531,38 +555,32 @@
         h("span", { class: `pm-family pm-family--${row.family}`, text: row.family === "net" ? "Network" : "Provenance" }),
         row.tuned ? null : h("span", { class: "pm-lb-badge", text: "untuned" })),
       h("div", { class: "pm-lb-dlg__stats" },
-        stat("Rank", me ? `${me.rank}${me.complete ? "" : " (prov.)"}` : "–"),
-        stat(row.tuned ? "Mean tuned" : "Mean adp", f3(means.tuned), "is-accent"),
-        row.tuned ? stat("Mean default", f3(means.default)) : null,
-        row.tuned ? stat("Mean gain", signed(means.gain)) : null,
-        stat("Coverage", `${dsDone.length}/${n}`, dsDone.length === n ? "" : "is-warn")),
+        stat("Best rank", best ? `#${best}` : "–", "is-accent", best ? `on ${bestDs.join(", ")}` : null),
+        stat("Top 3", `${podiums}`, "", `of ${dsDone.length} dataset${dsDone.length === 1 ? "" : "s"}`),
+        row.tuned ? stat("Tuning helped", `${helped}/${dsDone.length}`, "", "datasets") : null,
+        stat("Results", `${dsDone.length}/${n}`, dsDone.length === n ? "" : "is-warn", "ranked datasets")),
       h("button", { type: "button", class: "pm-lb-dlg__close", "aria-label": "Close", html: ICON.close, onclick: close }));
 
-    function stat(label, value, cls) {
-      return h("div", { class: `pm-lb-stat ${cls || ""}` }, h("span", { class: "pm-lb-stat__v", text: value }), h("span", { class: "pm-lb-stat__l", text: label }));
+    function stat(label, value, cls, tipText) {
+      return h("div", { class: `pm-lb-stat ${cls || ""}`, "data-tip": tipText ? `${label}\n${tipText}` : null },
+        h("span", { class: "pm-lb-stat__v", text: value }), h("span", { class: "pm-lb-stat__l", text: label }));
     }
 
     // Tuned hyperparameters, per dataset
     const hpKeys = row.tuned ? ["lr", "node_hid_dim", "node_out_dim"] : ["lr", "node_hid_dim", "node_out_dim", "num_epochs"];
     const hpTable = h("table", { class: "pm-lb-hp" });
     hpTable.appendChild(h("thead", {}, h("tr", {},
-      h("th", { text: "Dataset" }), hpKeys.map((k) => h("th", { text: k })),
+      h("th", { text: "Dataset" }), h("th", { text: "Rank" }), hpKeys.map((k) => h("th", { text: k })),
       h("th", { text: row.tuned ? "adp_score: default → tuned" : "adp_score" }),
       row.tuned ? h("th", { text: "Gain" }) : null)));
     const hpBody = h("tbody", {});
     hpTable.appendChild(hpBody);
     const hpRows = {};
-    const hpDatasets = model.datasets.concat(dsOther.length ? ["__other__"] : [], dsOther);
-    for (const d of hpDatasets) {
-      if (d === "__other__") {
-        hpBody.appendChild(h("tr", { class: "pm-lb-hp__sep" }, h("td", { colspan: hpKeys.length + (row.tuned ? 3 : 2) },
-          h("strong", { text: "Other datasets" }), " · not ranked")));
-        continue;
-      }
+    for (const d of model.datasets) {
       const e = row.cells[d];
       if (!e || e.status !== "done") {
         hpBody.appendChild(h("tr", { class: "is-missing" }, h("th", { scope: "row", text: d }),
-          h("td", { colspan: hpKeys.length + (row.tuned ? 2 : 1), class: "pm-lb-hp__missing", text: e ? e.status : "no sweep" })));
+          h("td", { colspan: hpKeys.length + (row.tuned ? 3 : 2), class: "pm-lb-hp__missing", text: e ? (STATUS[e.status] || [e.status])[0] : "no sweep" })));
         continue;
       }
       const hpCell = (k) => {
@@ -582,6 +600,14 @@
       },
         h("th", { scope: "row" }, h("span", { text: d }),
           row.tuned && e.default_kept ? h("span", { class: "pm-lb-keptchip", text: "default kept" }) : null),
+        (() => {
+          const rk = rankOf(d);
+          if (!rk) return h("td", { text: "–" });
+          return h("td", { class: "pm-lb-hp__rank" }, rk.rank <= 3
+            ? h("span", { class: `pm-lb-medal pm-lb-medal--${rk.rank} pm-lb-medal--sm`, text: rk.rank })
+            : h("span", { class: "pm-lb-rank", text: `${rk.rank}` }),
+            h("small", { text: ` / ${rk.of}` }));
+        })(),
         hpKeys.map(hpCell),
         h("td", { class: "pm-lb-hp__adp" }, row.tuned && !e.default_kept
           ? [h("span", { class: "pm-lb-hp__from", text: f3(df.adp_score) }), icon("arrow", "pm-lb-hp__arrow"), h("strong", { text: f3(e.best_metrics.adp_score) })]
@@ -597,9 +623,7 @@
 
     // Per-dataset panel
     const tabs = h("div", { class: "pm-lb-tabs", role: "tablist", "aria-label": "Dataset" },
-      dsDone.map((d) => h("button", { type: "button", role: "tab", class: "pm-lb-tab", "data-ds": d, onclick: () => select(d) }, d)),
-      dsOther.length ? h("span", { class: "pm-lb-tabs__sep", text: "not ranked" }) : null,
-      dsOther.map((d) => h("button", { type: "button", role: "tab", class: "pm-lb-tab is-other", "data-ds": d, title: "Not part of the ranking", onclick: () => select(d) }, d)));
+      dsDone.map((d) => h("button", { type: "button", role: "tab", class: "pm-lb-tab", "data-ds": d, onclick: () => select(d) }, d)));
     const panel = h("div", { class: "pm-lb-panel", role: "tabpanel" });
 
     function select(d) {
@@ -677,10 +701,9 @@
           codeBlock(c.effective, { yaml: true, lang: "yaml" }));
       }).catch(() => { cfgBox.replaceChildren(h("p", { class: "pm-lb-hint", text: "The configs could not be loaded." })); });
 
-      panel.replaceChildren(
+      panel.replaceChildren(...[
         h("div", { class: "pm-lb-panel__head" },
           h("h3", { text: current }),
-          model.datasets.includes(current) ? null : h("span", { class: "pm-lb-badge", text: "not ranked" }),
           h("span", { class: "pm-lb-hint", text: `${e.tuned ? (e.default_kept ? "Default config kept" : `Best config ${e.best}`) : "SPIDER paper hyperparameters"} · ${e.machine || ""}`.replace(/ · $/, "") })),
         tiles,
         e.tuned ? h("p", { class: "pm-lb-hint", text: "Wall time of one config: the first config of a sweep also builds the graphs and features, which the next ones reuse." }) : null,
@@ -688,7 +711,7 @@
         h("h4", { text: e.tuned ? `Configs tried (${e.configs.length})` : "Run" }),
         h("div", { class: "pm-lb-scroll pm-lb-scroll--inner" }, cfgTable),
         tunedBox,
-        cfgBox);
+        cfgBox].filter(Boolean));
     }
 
     dlg.append(head, h("div", { class: "pm-lb-dlg__body" },
@@ -696,7 +719,7 @@
         h("h3", { text: row.tuned ? "Tuned hyperparameters" : "Hyperparameters (SPIDER paper)" }),
         h("div", { class: "pm-lb-scroll pm-lb-scroll--inner" }, hpTable),
         h("p", { class: "pm-lb-hint", text: hpNote })),
-      dsDone.length || dsOther.length ? h("section", { class: "pm-lb-dsbox" }, tabs, panel) : null));
+      dsDone.length ? h("section", { class: "pm-lb-dsbox" }, tabs, panel) : null));
     root.appendChild(dlg);
     if (typeof dlg.showModal === "function") dlg.showModal();
     else dlg.setAttribute("open", "");
