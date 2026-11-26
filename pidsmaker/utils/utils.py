@@ -320,7 +320,7 @@ def get_all_graphs_for_dates(base_dir: str, dates: list[str]):
 def load_graphs_for_dates(base_dir: str, dates: list[str]):
     """Loads all graph snapshots for a given list of dates."""
     return [
-        torch.load(path) for date in dates for path in get_all_graphs_for_dates(base_dir, [date])
+        torch.load(path, weights_only=False) for date in dates for path in get_all_graphs_for_dates(base_dir, [date])
     ]
 
 
@@ -505,7 +505,7 @@ def gen_relation_onehot(rel2id):
 def get_indexid2msg(cfg, gather_multi_dataset=False):
     def load_file(cfg):
         indexid2msg_file = os.path.join(cfg.construction._dicts_dir, "indexid2msg.pkl")
-        indexid2msg = torch.load(indexid2msg_file)
+        indexid2msg = torch.load(indexid2msg_file, weights_only=False)
         return indexid2msg
 
     if gather_multi_dataset:
@@ -532,7 +532,7 @@ def get_indexid2msg(cfg, gather_multi_dataset=False):
 def get_split2nodes(cfg, gather_multi_dataset=False):
     def load_file(cfg):
         path = os.path.join(cfg.construction._dicts_dir, "split2nodes.pkl")
-        split2nodes = torch.load(path)
+        split2nodes = torch.load(path, weights_only=False)
         return split2nodes
 
     multi_datasets = get_multi_datasets(cfg)

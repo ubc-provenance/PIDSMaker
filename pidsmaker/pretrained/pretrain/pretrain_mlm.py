@@ -57,7 +57,7 @@ def _build_pretokenized_val_corpus(val_data, tokenizer, walk_length, num_walks,
         for path in graph_paths:
             if budget <= 0:
                 break
-            graph = torch.load(path)
+            graph = torch.load(path, weights_only=False)
             sampler = ProvenanceWalkSampler(
                 graph, walk_length=walk_length, num_walks=num_walks,
                 time_weight=time_weight, half_life=half_life,

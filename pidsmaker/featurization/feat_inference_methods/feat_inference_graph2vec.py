@@ -49,7 +49,7 @@ def _embed_snapshot(args):
     vocab_ids = np.vectorize(lambda w: key_to_index.get(w, -1), otypes=[np.int64])(labels)
     table = np.concatenate([node_ids[:, None], vocab_ids.T], axis=1).astype(np.int32)
 
-    data = torch.load(out_path)
+    data = torch.load(out_path, weights_only=False)
     data.graph_emb = torch.from_numpy(vector).float().view(1, -1)
     data.snapshot_rsg = torch.from_numpy(table).unsqueeze(0)
     torch.save(data, out_path)

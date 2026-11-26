@@ -119,11 +119,11 @@ def test_pseudo_graph_matches_definition(tmp_path, seed, merge, threshold, types
     ref_sig = _signature(H)
     np.random.seed(0)
     T.transform_and_save(G.copy(), cfg, tmp_path / "a.pt")
-    assert _signature(torch.load(tmp_path / "a.pt")) == ref_sig
+    assert _signature(torch.load(tmp_path / "a.pt", weights_only=False)) == ref_sig
     save_graph(G, tmp_path / "in.pt")
     np.random.seed(0)
     T.transform_columns_and_save(load_graph_columns(tmp_path / "in.pt"), cfg, tmp_path / "b.pt")
-    assert _signature(torch.load(tmp_path / "b.pt")) == ref_sig
+    assert _signature(torch.load(tmp_path / "b.pt", weights_only=False)) == ref_sig
 
 
 def test_only_pseudo_edges_without_original_edges():

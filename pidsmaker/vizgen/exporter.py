@@ -118,7 +118,7 @@ def _models_from_manifest(manifest):
         if not os.path.exists(stats_path):
             continue
         try:
-            stats = torch.load(stats_path, map_location="cpu")
+            stats = torch.load(stats_path, map_location="cpu", weights_only=False)
         except Exception:
             continue
 
@@ -165,7 +165,7 @@ def _models_from_glob(dataset):
             if f.endswith(".png"):
                 continue
             try:
-                s = torch.load(f, map_location="cpu")
+                s = torch.load(f, map_location="cpu", weights_only=False)
                 adp = s.get("adp_score", 0)
                 epoch_str = os.path.basename(f).replace("stats_model_epoch_", "").rsplit(".", 1)[0]
                 models_found.append({
@@ -279,10 +279,10 @@ def run_visualization(args, cfg):
 
                 if os.path.exists(_viz_cache_file):
                     log(f"Loading preprocessed test graphs from viz cache: {_viz_cache_file}")
-                    test_data, max_node_num = torch.load(_viz_cache_file)
+                    test_data, max_node_num = torch.load(_viz_cache_file, weights_only=False)
                 elif os.path.exists(_cache_file):
                     log(f"Loading preprocessed graphs from cache: {_cache_file}")
-                    _, _, test_data, max_node_num = torch.load(_cache_file)
+                    _, _, test_data, max_node_num = torch.load(_cache_file, weights_only=False)
                 else:
                     log("No cached graphs found, recomputing...")
                     try:

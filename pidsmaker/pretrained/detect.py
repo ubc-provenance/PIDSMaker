@@ -662,7 +662,7 @@ def _detect_edge_cls(cfg):
     if not os.path.exists(ckpt_path):
         raise FileNotFoundError(f"No edge_cls checkpoint found in {ft_dir}")
 
-    ckpt = torch.load(ckpt_path, map_location="cpu")
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     ecfg = ckpt["edge_cls_config"]
     node_to_idx = ckpt["node_to_idx"]
     edge_type_to_id = ckpt["edge_type_to_id"]
@@ -928,7 +928,7 @@ def _detect_tgn(cfg):
     if not os.path.exists(ckpt_path):
         raise FileNotFoundError(f"No TGN checkpoint found in {ft_dir}")
 
-    ckpt = torch.load(ckpt_path, map_location="cpu")
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     tgn_config = ckpt["tgn_config"]
     node_to_idx = ckpt["node_to_idx"]
     edge_type_to_id = ckpt["edge_type_to_id"]
@@ -1382,7 +1382,7 @@ def main(cfg):
             log(f"  {split_name}: {len(day_samplers)} day-level samplers built")
 
         for graph_path in log_tqdm(graph_paths, desc=f"Detect ({split_name})"):
-            graph = torch.load(graph_path)
+            graph = torch.load(graph_path, weights_only=False)
 
             if graph_context_mode == "window":
                 prebuilt = None

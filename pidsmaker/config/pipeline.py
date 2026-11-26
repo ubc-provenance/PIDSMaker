@@ -1703,7 +1703,7 @@ def write_viz_manifest(task_path: str):
             adp = 0.0
             disc_score = 0.0
             try:
-                d = torch.load(stats_path, map_location="cpu")
+                d = torch.load(stats_path, map_location="cpu", weights_only=False)
                 adp = float(d.get("adp_score", 0.0))
                 disc_score = float(d.get("discrimination", 0.0))
             except Exception:

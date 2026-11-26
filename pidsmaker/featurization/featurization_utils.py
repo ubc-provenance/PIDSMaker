@@ -115,7 +115,7 @@ def _neighbor_columns(path):
     """
     cols = load_graph_columns(path)
     if cols is None:
-        return _neighbor_columns_of_graph(torch.load(path))
+        return _neighbor_columns_of_graph(torch.load(path, weights_only=False))
     node_ids = cols.node_ids
     n = len(node_ids)
     if n == 0:

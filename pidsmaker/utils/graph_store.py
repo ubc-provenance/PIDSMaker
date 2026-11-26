@@ -14,7 +14,7 @@ string and two ints). They are now saved as typed column arrays:
   types and iteration orders (nodes, edges, in_edges, predecessors).
 
 The file stays a `torch.save` file whose unpickling rebuilds the networkx graph, so
-`torch.load(path)` still returns the graph and every reader works unchanged. Old
+`torch.load(path, weights_only=False)` still returns the graph and every reader works unchanged. Old
 pickled graphs remain readable. Unsupported graphs (undirected, subclasses,
 heterogeneous attribute keys) are saved as plain pickles, as before.
 
@@ -604,7 +604,7 @@ def save_graph(graph, path):
 
 def load_graph(path):
     """Loads a graph saved by `save_graph` or a legacy pickled graph."""
-    return torch.load(path)
+    return torch.load(path, weights_only=False)
 
 
 def graph_columns(graph):
@@ -628,7 +628,7 @@ def load_graph_columns(path):
     """
     _LOAD_STATE.columns = True
     try:
-        obj = torch.load(path)
+        obj = torch.load(path, weights_only=False)
     finally:
         _LOAD_STATE.columns = False
     return obj if isinstance(obj, GraphColumns) else None

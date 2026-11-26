@@ -27,7 +27,7 @@ def main(cfg):
     )
     used_nodes = set()
     for file_path in log_tqdm(sorted_paths, desc="Get nodes in graphs"):
-        graph = torch.load(file_path)
+        graph = torch.load(file_path, weights_only=False)
         used_nodes = used_nodes | set(graph.nodes())
     used_nodes = list(used_nodes)
 

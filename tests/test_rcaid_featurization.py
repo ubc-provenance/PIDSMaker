@@ -30,7 +30,7 @@ pytestmark = pytest.mark.no_database
 
 
 def original_get_corpus_using_neighbors_features(sorted_paths, tokenizer, fitted, doc2vec_format):
-    graph_list = [torch.load(path) for path in sorted_paths]
+    graph_list = [torch.load(path, weights_only=False) for path in sorted_paths]
 
     documents = []
     nodes = set()

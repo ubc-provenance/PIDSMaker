@@ -88,7 +88,7 @@ def _transform_file(path, date, dst_dir, cfg, methods):
             del cols
             methods = methods[1:]
     if graph is None:
-        graph = torch.load(path)
+        graph = torch.load(path, weights_only=False)
 
     if methods and methods[-1] == "rcaid_pseudo_graph":
         # The last transformation saves its result without building it

@@ -20,7 +20,7 @@ def run_temporal_random_walk(dates, out_dir, cfg):
     for path in log_tqdm(sorted_paths, desc="Building temporal random walks"):
         file = path.split("/")[-1]
 
-        graph = torch.load(path)
+        graph = torch.load(path, weights_only=False)
 
         save_path = os.path.join(out_dir, f"{file}.txt")
 

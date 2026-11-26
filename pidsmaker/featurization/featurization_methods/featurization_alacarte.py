@@ -576,12 +576,12 @@ def featurization_for_one_split(
     # if split in {'train', 'val'}:
     if True:
         try:
-            indexid2vec = torch.load(f"{out_dir}/indexid2vec")
+            indexid2vec = torch.load(f"{out_dir}/indexid2vec", weights_only=False)
         except:
             indexid2vec = {}
 
         try:
-            edgelabel2vec = torch.load(f"{out_dir}/edgelabel2vec")
+            edgelabel2vec = torch.load(f"{out_dir}/edgelabel2vec", weights_only=False)
         except:
             edgelabel2vec = {}
 

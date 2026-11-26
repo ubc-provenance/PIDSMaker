@@ -39,7 +39,7 @@ def preprocess_split(split: Literal["train", "val", "test"], dates: list[str], c
         os.makedirs(adjacency_path, exist_ok=True)
 
         log(f"load file: {path}")
-        graph = torch.load(path)
+        graph = torch.load(path, weights_only=False)
         gen_darpa_adj_files(graph, adjacency_file)
         g.append(graph)
         writer.writerow([adjacency_file, len(graph.nodes)])

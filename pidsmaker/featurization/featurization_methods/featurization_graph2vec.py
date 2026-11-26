@@ -46,7 +46,7 @@ def snapshot_columns(path):
         dst = np.asarray(cols.dst, dtype=np.int64)
         edge_types = [str(e) for e in cols.edge_attrs["label"]]
     else:  # legacy graphs stored as pickled networkx graphs
-        graph = torch.load(path)
+        graph = torch.load(path, weights_only=False)
         nodes = list(graph.nodes)
         node2row = {n: i for i, n in enumerate(nodes)}
         node_ids = np.asarray([int(n) for n in nodes], dtype=np.int64)

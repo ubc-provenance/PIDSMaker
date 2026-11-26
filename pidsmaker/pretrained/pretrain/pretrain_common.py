@@ -218,10 +218,10 @@ def _load_and_merge_graphs(graph_paths, mode):
         List of (potentially merged) graphs.
     """
     if mode == "window":
-        return [torch.load(p) for p in graph_paths]
+        return [torch.load(p, weights_only=False) for p in graph_paths]
 
     if mode == "all":
-        all_graphs = [torch.load(p) for p in graph_paths]
+        all_graphs = [torch.load(p, weights_only=False) for p in graph_paths]
         merged = _merge_graphs(all_graphs)
         log(f"Merged {len(all_graphs)} graphs → {merged.number_of_nodes()} nodes, {merged.number_of_edges()} edges")
         return [merged]
@@ -231,7 +231,7 @@ def _load_and_merge_graphs(graph_paths, mode):
     merged_graphs = []
     for day_folder in sorted(day_groups.keys()):
         day_paths = day_groups[day_folder]
-        day_graphs = [torch.load(p) for p in day_paths]
+        day_graphs = [torch.load(p, weights_only=False) for p in day_paths]
         merged = _merge_graphs(day_graphs)
         merged_graphs.append(merged)
     log(f"Merged {len(day_groups)} days from {len(graph_paths)} windows")

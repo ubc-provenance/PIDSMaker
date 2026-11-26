@@ -91,7 +91,7 @@ def _edge_attr_features(cfg, path, graph=None, cols=None):
             columns = {c: list(cols.edge_attrs[c]) for c in agg}
         else:
             if graph is None:
-                graph = torch.load(path)
+                graph = torch.load(path, weights_only=False)
             columns = {c: [] for c in agg}
             for _, _, attr in graph.edges(data=True):
                 for c in agg:
@@ -103,7 +103,7 @@ def _edge_attr_features(cfg, path, graph=None, cols=None):
         columns = {name: list(cols.edge_attrs[name]) for name in names}
     else:
         if graph is None:
-            graph = torch.load(path)
+            graph = torch.load(path, weights_only=False)
         columns = {name: [] for name in names}
         for _, _, attr in graph.edges(data=True):
             for name in names:
@@ -118,7 +118,7 @@ def _edge_weights(path, graph=None, cols=None):
             return None
         return torch.tensor([float(w) for w in cols.edge_attrs["weight"]], dtype=torch.float)
     if graph is None:
-        graph = torch.load(path)
+        graph = torch.load(path, weights_only=False)
     weights = [attr.get("weight") for _, _, attr in graph.edges(data=True)]
     if not weights or any(w is None for w in weights):
         return None
@@ -204,7 +204,7 @@ def feat_inference(indexid2vec, etype2oh, ntype2oh, sorted_paths, out_dir, cfg, 
     for i, path in enumerate(log_tqdm(sorted_paths, desc="Computing edge embeddings")):
         # The standard path only needs the graph's columns, not a networkx graph
         cols = load_graph_columns(path) if bert_generator is None else None
-        graph = torch.load(path) if cols is None else None
+        graph = torch.load(path, weights_only=False) if cols is None else None
 
         src, dst, msg, t, y = [], [], [], [], []
 

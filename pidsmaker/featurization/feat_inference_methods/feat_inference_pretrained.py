@@ -40,7 +40,7 @@ class GraphBasedEncoder:
         """
         import torch as _torch
 
-        g = _torch.load(graph_path)
+        g = _torch.load(graph_path, weights_only=False)
         graph_nodes = list(g.nodes())
         if not graph_nodes:
             return {}
@@ -226,7 +226,7 @@ def _apply_rename_attack(cfg, indexid2vec, indexid2msg, bert, tokenizer, output_
         label_counts = {}
         for path in train_paths:
             try:
-                g = torch.load(path)
+                g = torch.load(path, weights_only=False)
             except Exception as e:
                 log(f"rename_attack: could not load train graph {path}: {e}")
                 continue
@@ -272,7 +272,7 @@ def _apply_rename_attack(cfg, indexid2vec, indexid2msg, bert, tokenizer, output_
     test_node_ids = set()
     for path in test_paths:
         try:
-            g = torch.load(path)
+            g = torch.load(path, weights_only=False)
         except Exception as e:
             log(f"rename_attack: could not load test graph {path}: {e}")
             continue

@@ -60,7 +60,7 @@ def _get_train_node_set(cfg):
         train_set_paths = get_all_graphs_for_dates(cache_key, cfg.dataset.train_dates)
         train_node_set = set()
         for train_path in train_set_paths:
-            train_graph = torch.load(train_path)
+            train_graph = torch.load(train_path, weights_only=False)
             train_node_set |= set(train_graph.nodes())
         _train_node_set_cache[cache_key] = train_node_set
     return _train_node_set_cache[cache_key]

@@ -1138,7 +1138,7 @@ class ProvenanceTokenizerBPE:
 
     def load(self, path: str):
         """Load tokenizer state."""
-        state = torch.load(path)
+        state = torch.load(path, weights_only=False)
         self.token2id = state["token2id"]
         self.vocab_size = state["vocab_size"]
         self.max_seq_len = state["max_seq_len"]

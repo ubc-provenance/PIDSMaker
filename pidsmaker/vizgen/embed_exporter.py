@@ -178,7 +178,7 @@ def _load_edges_from_nx_graphs(cfg) -> "np.ndarray | set":
             cache_file = matches[0]
             try:
                 log(f"[embed_exporter] Extracting edges from preprocessed cache: {cache_file}")
-                data = torch.load(cache_file, map_location="cpu")
+                data = torch.load(cache_file, map_location="cpu", weights_only=False)
                 test_data = data[0] if len(data) == 2 else data[2]
 
                 # Collect one vectorised (E,4) block per batch instead of a Python
@@ -257,7 +257,7 @@ def _load_edges_from_nx_graphs(cfg) -> "np.ndarray | set":
 
     for path in all_paths:
         try:
-            G = torch.load(path)
+            G = torch.load(path, weights_only=False)
             if hasattr(G, "edges"):
                 for u, v, data in G.edges(data=True):
                     t = int(data.get("time", 0)) if isinstance(data, dict) else 0
@@ -271,7 +271,7 @@ def _load_edges_from_nx_graphs(cfg) -> "np.ndarray | set":
 
 def parse_scores_file(scores_path: str, malicious_node_ids: set) -> tuple[set, set, dict]:
     try:
-        data = torch.load(scores_path, map_location="cpu")
+        data = torch.load(scores_path, map_location="cpu", weights_only=False)
         y_preds = data.get("y_preds", [])
         scores = data.get("pred_scores", [])
 
