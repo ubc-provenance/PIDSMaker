@@ -336,8 +336,9 @@ def main():
         if board_id(job) != SPIDER or opts.no_tuned_files:
             continue
         ds = job["dataset"]
-        args = run_args(job, {"lr": fmt_lr(job["lr"]), "node_hid_dim": job["hid"], "node_out_dim": None})
-        ov = deep_merge({"training": {"lr": fmt_lr(job["lr"]), "node_hid_dim": job["hid"]}},
+        args = run_args(job, {"lr": fmt_lr(job["lr"]), "node_hid_dim": job["hid"], "node_out_dim": job["out"]})
+        ov = deep_merge({"training": {"lr": fmt_lr(job["lr"]), "node_hid_dim": job["hid"],
+                                      "node_out_dim": job["out"]}},
                         extra_overrides(job.get("extra", [])))
         header = [f"Velox with the pretrained SPIDER encoder on {ds}: the hyperparameters of the SPIDER",
                   "paper (not tuned), loaded with `--tuned`. The weights folder is machine-specific: pass",
