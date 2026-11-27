@@ -428,7 +428,10 @@ DATASET_DEFAULT_CONFIG = {
         "database": "atlasv2_edr",
         "database_all_file": "atlasv2_edr",
         "schema": "carbon_black_edr",
-        "timezone": "US/Central",
+        # The event timestamps hold the lab's wall-clock time as if it were UTC: the attack
+        # windows below only contain the ground-truth events when read in UTC (with US/Central
+        # they are shifted 5 hours and no malicious event falls in any window).
+        "timezone": "UTC",
         "start_date": "2022-07-15",
         "end_date": "2022-07-21",
         "train_dates": [
@@ -461,10 +464,10 @@ DATASET_DEFAULT_CONFIG = {
         "attack_to_time_window": [
             # NOTE: the reported attack windows are somewhat inaccurate (i.e., the first and last
             # true-positive malicious alerts occur OUTSIDE the reported attack windows), so we start
-            # at 2022-07-19 13:00:00 (Rather than 2022-07-19 13:12:00) and end at
+            # at 2022-07-19 12:55:00 (Rather than 2022-07-19 13:12:00) and end at
             # 2022-07-20 01:15:00 (Rather than 2022-07-20 01:00:00) to capture all of the true
-            # positives.
-            ["atlasv2_edr/atlasv2_edr_s1.csv", "2022-07-19 13:00:00", "2022-07-19 13:40:00"],
+            # positives (the events of the s1 ground-truth node are at 12:58).
+            ["atlasv2_edr/atlasv2_edr_s1.csv", "2022-07-19 12:55:00", "2022-07-19 13:40:00"],
             ["atlasv2_edr/atlasv2_edr_s2.csv", "2022-07-19 13:45:00", "2022-07-19 14:20:00"],
             ["atlasv2_edr/atlasv2_edr_s3.csv", "2022-07-19 14:20:00", "2022-07-19 15:05:00"],
             ["atlasv2_edr/atlasv2_edr_s4.csv", "2022-07-20 00:31:00", "2022-07-20 01:15:00"],
