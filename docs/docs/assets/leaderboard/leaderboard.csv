@@ -7,12 +7,14 @@ velox,THEIA_E5,lr1e-05_h64,False,1e-05,64,64,0.0001,128,128,1.0,0.0,1.0,0.1876,0
 velox,optc_h051,lr0.001_h256,False,0.001,256,256,0.0001,128,128,0.034,0.035,0.069,-0.2487,0.89699,0.00614,-1e-05,0.0,0.0,0,4,114,0.0,0.0,5,23.6,pidsmaker velox optc_h051 --tuned
 velox,optc_h201,lr0.001_h256,False,0.001,256,256,0.0001,128,128,0.099,0.4,0.499,0.2912,0.7391,0.01315,0.01308,0.5,0.00034,1,1,2904,1.0,0.0,9,24.1,pidsmaker velox optc_h201 --tuned
 velox,optc_h501,lr0.0001_h128,True,0.0001,128,128,0.0001,128,128,0.806,0.0,0.806,-0.1503,0.73233,0.09795,-8e-05,0.0,0.0,0,17,749,0.0,0.0,3,27.5,pidsmaker velox optc_h501 --tuned
-velox,ATLASV2_EDR,lr0.0001_h128,True,0.0001,128,128,0.0001,128,128,0.031,0.0,0.031,-0.1789,0.86311,0.01325,0,0.0,0.0,0,0,48,0.0,0.0,0,10.4,pidsmaker velox ATLASV2_EDR --tuned
 threatrace,CADETS_E3,lr0.001_h32,False,0.001,32,3,0.01,32,3,0.009,0.005,0.014,-0.5819,0.54763,0.00112,0.0183,0.02326,0.01471,1,42,67,0.33,0.0,0,1.8,pidsmaker threatrace CADETS_E3 --tuned
 threatrace,THEIA_E3,lr0.01_h32,True,0.01,32,3,0.01,32,3,0.519,0.0,0.519,-0.1486,0.70546,0.01787,0.02883,0.02484,0.0339,4,157,114,1.0,0.0,0,6.0,pidsmaker threatrace THEIA_E3 --tuned
 threatrace,CLEARSCOPE_E3,lr0.1_h32,False,0.1,32,3,0.01,32,3,0.002,0.012,0.014,-0.7988,0.95546,0.00759,0.01155,0.00051,0.97561,40,77912,1,1.0,0.0,0,0.8,pidsmaker threatrace CLEARSCOPE_E3 --tuned
 threatrace,CLEARSCOPE_E5,lr0.1_h32,False,0.1,32,3,0.01,32,3,0.001,0.499,0.5,-1456666.2005,0.64987,0.00924,0,0.0,0.0,0,0,34,0.0,0.0,0,1.5,pidsmaker threatrace CLEARSCOPE_E5 --tuned
 threatrace,THEIA_E5,lr0.1_h32,False,0.1,32,3,0.01,32,3,0.005,0.245,0.25,-0.1378,0.48237,0.00376,0.05382,0.2,0.01449,1,4,68,1.0,0.0,0,2.5,pidsmaker threatrace THEIA_E5 --tuned
+threatrace,optc_h051,lr0.01_h32,True,0.01,32,3,0.01,32,3,1.0,0.0,1.0,0.6861,0.89476,0.12557,0.17658,0.44444,0.07018,8,10,106,1.0,0.0,0,4.9,pidsmaker threatrace optc_h051 --tuned
+threatrace,optc_h201,lr0.1_h32,False,0.1,32,3,0.01,32,3,0.045,0.028,0.073,-516.5654,0.94552,0.03453,0,0.0,0.0,0,0,2905,0.0,0.0,0,2.3,pidsmaker threatrace optc_h201 --tuned
+threatrace,optc_h501,lr0.1_h32,False,0.1,32,3,0.01,32,3,0.016,0.05,0.066,-0.2973,0.95228,0.00799,-4e-05,0.0,0.0,0,4,749,0.0,0.0,0,2.6,pidsmaker threatrace optc_h501 --tuned
 anomal_e,CADETS_E3,lr0.0001_h64,False,0.0001,64,64,0.001,128,128,0.002,0.001,0.003,-0.2723,0.77835,0.00032,-1e-05,0.0,0.0,0,1,111,,0.0,9,1.0,pidsmaker anomal_e CADETS_E3 --tuned
 anomal_e,THEIA_E3,lr0.001_h64,False,0.001,64,64,0.001,128,128,0.006,0.008,0.014,-0.5345,0.91638,0.00324,0,0.0,0.0,0,0,254,,0.0,9,1.0,pidsmaker anomal_e THEIA_E3 --tuned
 anomal_e,CLEARSCOPE_E3,lr0.01_h128,False,0.01,128,128,0.001,128,128,0.002,0.0,0.002,-0.4186,0.81588,0.00118,-0.00062,0.0,0.0,0,368,142,,0.0,9,0.5,pidsmaker anomal_e CLEARSCOPE_E3 --tuned
@@ -69,8 +71,19 @@ kairos,CLEARSCOPE_E3,lr5e-06_h50,False,5e-06,50,50,5e-05,100,100,0.001,0.052,0.0
 kairos,CLEARSCOPE_E5,lr5e-06_h50,False,5e-06,50,50,5e-05,100,100,0.5,0.0,0.5,-0.2789,0.76077,0.02117,0.06984,0.08333,0.05882,2,22,32,0.5,0.0,3,57.4,pidsmaker kairos CLEARSCOPE_E5 --tuned
 kairos,THEIA_E5,lr5e-05_h100,True,5e-05,100,100,5e-05,100,100,1.0,0.0,1.0,0.0018,0.8436,0.0077,0.00388,0.00121,0.01449,1,823,68,1.0,0.0,0,65.4,pidsmaker kairos THEIA_E5 --tuned
 ocrapt,CLEARSCOPE_E3,lr0.05_h32,False,0.05,32,32,0.005,32,32,0.003,0.071,0.074,-0.6766,0.99374,0.05139,-0.00135,0.0,0.0,0,545,41,0.0,0.0,9,20.5,pidsmaker ocrapt CLEARSCOPE_E3 --tuned
+lares,CADETS_E3,lr1e-05_h64,False,1e-05,64,32,0.0001,64,32,0.005,0.0,0.005,-0.1901,0.69626,0.00048,-1e-05,0.0,0.0,0,1,108,,0.0,9,0.8,pidsmaker lares CADETS_E3 --tuned
+lares,THEIA_E3,lr0.001_h32,False,0.001,32,32,0.0001,64,32,0.021,0.019,0.04,-0.3113,0.90833,0.00187,-4e-05,0.0,0.0,0,42,253,,0.0,1,1.0,pidsmaker lares THEIA_E3 --tuned
+lares,CLEARSCOPE_E3,lr1e-05_h128,False,1e-05,128,32,0.0001,64,32,0.001,0.002,0.003,-0.0817,0.61918,0.00113,0.02007,0.00254,0.21622,32,12577,116,,0.0,0,0.5,pidsmaker lares CLEARSCOPE_E3 --tuned
+lares,CLEARSCOPE_E5,lr0.0001_h64,True,0.0001,64,32,0.0001,64,32,1.0,0.0,1.0,0.0255,0.43143,0.13418,0.16012,0.25,0.10256,4,12,35,,0.0,1,9.7,pidsmaker lares CLEARSCOPE_E5 --tuned
+lares,THEIA_E5,lr0.001_h128,False,0.001,128,32,0.0001,64,32,0.004,0.013,0.017,-0.125,0.99198,0.0012,-1e-05,0.0,0.0,0,59,95,,0.0,3,2.5,pidsmaker lares THEIA_E5 --tuned
+jbeil,CADETS_E3,lr0.001_h100,False,0.001,100,100,0.0001,100,100,0.001,0.004,0.005,-0.3626,0.67006,0.00026,-1e-05,0.0,0.0,0,5,149,,1.8812862086602768,9,39.1,pidsmaker jbeil CADETS_E3 --tuned
+jbeil,CLEARSCOPE_E3,lr1e-05_h200,False,1e-05,200,200,0.0001,100,100,0.0,0.0,0.0,-0.6753,0.13919,0.00017,-0.00054,0.0,0.0,0,656,212,,1.9993839734860748,3,7.3,pidsmaker jbeil CLEARSCOPE_E3 --tuned
+jbeil,THEIA_E5,lr0.0001_h100,True,0.0001,100,100,0.0001,100,100,1.0,0.0,1.0,0.0915,0.8666,0.01024,0.1005,1.0,0.0101,1,0,98,,1.969150323367554,3,259.3,pidsmaker jbeil THEIA_E5 --tuned
 velox_spider,CADETS_E3,lr0.0001_h64,True,0.0001,64,64,0.0001,64,64,1.0,0.0,1.0,0.2795,0.82252,0.27117,0.35392,0.6087,0.20588,14,9,54,1.0,0.0,21,10.3,pidsmaker pretrained_velox CADETS_E3 --tuned --featurization.pretrained.weights_path=<weights dir>
 velox_spider,THEIA_E3,lr0.0001_h64,True,0.0001,64,64,0.0001,64,64,1.0,0.0,1.0,0.3973,0.62523,0.077,0.24978,0.81818,0.07627,9,2,109,1.0,0.0,1,22.2,pidsmaker pretrained_velox THEIA_E3 --tuned --featurization.pretrained.weights_path=<weights dir>
 velox_spider,CLEARSCOPE_E3,lr0.0001_h64,True,0.0001,64,64,0.0001,64,64,0.006,0.0,0.006,-0.3134,0.91208,0.00405,-0.00024,0.0,0.0,0,17,41,0.0,0.0,9,2.7,pidsmaker pretrained_velox CLEARSCOPE_E3 --tuned --featurization.pretrained.weights_path=<weights dir>
 velox_spider,CLEARSCOPE_E5,lr0.0001_h128,True,0.0001,128,128,0.0001,64,64,0.875,0.0,0.875,0.1852,0.63612,0.08676,0.20674,0.36364,0.11765,4,7,30,1.0,0.0,11,36.7,pidsmaker pretrained_velox CLEARSCOPE_E5 --tuned --featurization.pretrained.weights_path=<weights dir>
 velox_spider,THEIA_E5,lr0.0001_h64,True,0.0001,64,64,0.0001,64,64,1.0,0.0,1.0,0.3038,0.87767,0.03058,0.0425,0.0625,0.02899,2,30,67,1.0,0.0,3,31.5,pidsmaker pretrained_velox THEIA_E5 --tuned --featurization.pretrained.weights_path=<weights dir>
+velox_spider,optc_h051,lr0.0001_h256,True,0.0001,256,256,0.0001,64,64,0.214,0.0,0.214,-0.08,0.82534,0.0239,0,0.0,0.0,0,0,114,0.0,0.0,13,23.6,pidsmaker pretrained_velox optc_h051 --tuned --featurization.pretrained.weights_path=<weights dir>
+velox_spider,optc_h201,lr0.0001_h64,True,0.0001,64,64,0.0001,64,64,0.069,0.0,0.069,-0.0578,0.7414,0.01124,-5e-05,0.0,0.0,0,2,2905,0.0,0.0,0,17.6,pidsmaker pretrained_velox optc_h201 --tuned --featurization.pretrained.weights_path=<weights dir>
+velox_spider,optc_h501,lr0.0001_h64,True,0.0001,64,64,0.0001,64,64,0.029,0.0,0.029,-0.3394,0.44836,0.00194,-6e-05,0.0,0.0,0,10,749,0.0,0.0,11,14.0,pidsmaker pretrained_velox optc_h501 --tuned --featurization.pretrained.weights_path=<weights dir>
