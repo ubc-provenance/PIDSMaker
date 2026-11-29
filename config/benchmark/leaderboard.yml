@@ -1,6 +1,7 @@
 # The benchmark of the leaderboard of the docs (docs/docs/guide/leaderboard.md): every system of
 # PIDSMaker on the nine datasets, each tuned with a coordinate search over its learning rate and
-# width, the best config of each sweep being the one with the highest adp_score.
+# width, each config run 5 times (seeds + 0..4), the best config of each sweep being the one with the
+# highest mean adp_score over its runs (the leaderboard shows the mean ± std).
 #
 #   pidsmaker benchmark run leaderboard --out bench/ --parallel 4
 #
@@ -28,7 +29,7 @@ follow:
   training.node_out_dim: training.node_hid_dim   # when equal by default
 metric: adp_score
 tiebreak: discrimination
-run_n_times: 1
+run_n_times: 5                  # each config 5 times, ranked by adp_score_mean
 costs: leaderboard_costs.json   # hours per job of the previous runs, to balance --shard
 
 systems:
