@@ -386,6 +386,8 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
         REPO, "config", "tuned_baselines")
     hf = os.path.join(results, "hf.json")
     hf = json.load(open(hf)) if os.path.exists(hf) else None
+    wb = os.path.join(results, "wandb.json")
+    wb = json.load(open(wb)) if os.path.exists(wb) else {}
     shutil.rmtree(os.path.join(out, "figures"), ignore_errors=True)
 
     def problem(kind, where, msg):
@@ -565,9 +567,10 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
             "cmd_explicit": " ".join(["pidsmaker", model, ds, *explicit, *run_n]),
             "wall_total_min": round(s.get("wall_s", 0) / 60, 1),
             "n_runs": n_runs, "figure": figure, "weights": weights,
+            "wandb": (wb.get("runs") or {}).get(jid, {}).get(best["name"]),
         }
         if legacy:  # as before `pidsmaker benchmark`
-            for k in ("n_runs", "figure", "weights"):
+            for k in ("n_runs", "figure", "weights", "wandb"):
                 if entries[key][k] in (None, 1):
                     del entries[key][k]
 
@@ -603,6 +606,8 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
     meta = metadata(results, jobs, state, summaries, gpu)
     if meta.get("weights_repo") is None:
         del meta["weights_repo"]
+    if wb.get("url"):
+        meta["wandb"] = {"project": f"{wb['entity']}/{wb['project']}", "url": wb["url"]}
     first = next((j for j in jobs if not is_legacy(j)), None)
     if first is None:
         search = {"lr_factors": LR_FACTORS, "width_factors": WIDTH_FACTORS, "metric": "adp_score",

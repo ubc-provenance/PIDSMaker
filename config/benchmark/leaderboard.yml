@@ -4,6 +4,16 @@
 #
 #   pidsmaker benchmark run leaderboard --out bench/ --parallel 4
 #
+# The leaderboard of the docs is run on three machines (--shard 1/3, 2/3, 3/3), merged, and
+# published with its runs on W&B and its best models on Hugging Face:
+#   pidsmaker benchmark run leaderboard --out bench/ --shard 1/3 --parallel 4 \
+#       --wandb_project pidsmaker-bench/leaderboard
+#   pidsmaker benchmark merge bench_all/ bench/ bench_machine2/ bench_machine3/
+#   pidsmaker benchmark wandb bench_all/
+#   pidsmaker benchmark upload bench_all/ --repo pidsmaker/leaderboard
+#   pidsmaker benchmark leaderboard bench_all/ --out docs/docs/assets/leaderboard \
+#       --config-dir config/tuned_baselines
+#
 # Velox + SPIDER needs the SPIDER weights (docs: Pretrained encoders): set
 # PIDSMAKER_SPIDER_WEIGHTS to their folder, or leave it out with --systems.
 name: leaderboard

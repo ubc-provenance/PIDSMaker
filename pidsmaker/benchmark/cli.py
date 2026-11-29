@@ -18,6 +18,7 @@ USAGE = """usage: pidsmaker benchmark run <spec> --out <dir> [options]   run (or
        pidsmaker benchmark status <dir>                          progress of a benchmark
        pidsmaker benchmark leaderboard <dir> [options]           ranking, tables, tuned configs
        pidsmaker benchmark merge <dir> <dir> ...                 merge the folders of several machines
+       pidsmaker benchmark wandb <dir>                           upload its W&B runs (--wandb_project)
        pidsmaker benchmark upload <dir> --repo <user>/<name>     publish the best models to Hugging Face
        pidsmaker benchmark specs                                 list the specs of config/benchmark/
 
@@ -57,7 +58,12 @@ def cmd_run(argv):
                          "artifacts, or none (the best config is bundled in <out>/best/ in every case)")
     ap.add_argument("--no_scores", action="store_true",
                     help="Does not bundle the scores of the best configs (edge_scores.parquet, node_scores.parquet)")
-    ap.add_argument("--wandb", action="store_true", help="Logs the runs to Weights & Biases")
+    ap.add_argument("--wandb_project", default=None,
+                    help="Logs each config as a run of this W&B project, <entity>/<project> (or <project>): "
+                         "named <job>/<config>, grouped by job, tagged with the system and dataset. Logged "
+                         "offline in the run folders; `pidsmaker benchmark wandb <out>` uploads them")
+    ap.add_argument("--wandb_online", action="store_true",
+                    help="With --wandb_project, logs the runs online as they run instead of offline")
     ap.add_argument("--dry-run", action="store_true", help="Prints the jobs and exits")
     opts = ap.parse_args(argv)
 
@@ -83,7 +89,8 @@ def cmd_run(argv):
         gpus = _visible_gpus()
     write_out(opts.out, spec, jobs)
     runner = Runner(opts.out, mine, parallel=opts.parallel, gpus=gpus, threads=opts.threads,
-                    timeout_h=opts.timeout_h, keep_artifacts=opts.keep_artifacts, wandb=opts.wandb,
+                    timeout_h=opts.timeout_h, keep_artifacts=opts.keep_artifacts,
+                    wandb_project=opts.wandb_project, wandb_online=opts.wandb_online,
                     bundle_scores=not opts.no_scores,
                     log=lambda m: print(f"{time.strftime('%H:%M:%S')}  {m}", flush=True))
     try:
@@ -192,6 +199,21 @@ def cmd_merge(argv):
     return 0
 
 
+def cmd_wandb(argv):
+    ap = argparse.ArgumentParser(prog="pidsmaker benchmark wandb",
+                                 description="Uploads the W&B runs of a benchmark (logged offline with --wandb_project), "
+                                             "tags the best and default config of each job, and records their URLs "
+                                             "for the leaderboard.")
+    ap.add_argument("results", help="Output folder of the benchmark")
+    opts = ap.parse_args(argv)
+
+    from pidsmaker.benchmark.runner import sync_wandb
+
+    sync_wandb(opts.results)
+    print(f"Rebuild the leaderboard to link the runs: pidsmaker benchmark leaderboard {opts.results}")
+    return 0
+
+
 def cmd_upload(argv):
     ap = argparse.ArgumentParser(prog="pidsmaker benchmark upload",
                                  description="Publishes the best config of every job (weights, config, command, "
@@ -226,10 +248,26 @@ def cmd_specs(argv):
 
 
 COMMANDS = {"run": cmd_run, "status": cmd_status, "leaderboard": cmd_leaderboard, "merge": cmd_merge,
-            "upload": cmd_upload, "specs": cmd_specs}
+            "wandb": cmd_wandb, "upload": cmd_upload, "specs": cmd_specs}
+
+
+def load_env_keys(keys=("WANDB_API_KEY", "HF_TOKEN")):
+    """Sets the API keys not in the environment from a `.env` file (KEY=value lines) in the working
+    directory or the PIDSMaker folder, e.g. the W&B key of the runs and of `wandb` sync."""
+    from pidsmaker.config.pipeline import ROOT_PROJECT_PATH
+
+    for path in (os.path.join(os.getcwd(), ".env"), os.path.join(str(ROOT_PROJECT_PATH), ".env")):
+        if not os.path.isfile(path):
+            continue
+        for line in open(path):
+            k, sep, v = line.strip().partition("=")
+            k = k.removeprefix("export ").strip()
+            if sep and k in keys and not os.environ.get(k):
+                os.environ[k] = v.strip().strip("'\"")
 
 
 def main(argv):
+    load_env_keys()
     if not argv or argv[0] in ("-h", "--help") or argv[0] not in COMMANDS:
         print(USAGE)
         return 0 if not argv or argv[0] in ("-h", "--help") else 2

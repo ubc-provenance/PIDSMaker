@@ -329,6 +329,7 @@
       metaItem("chip", "GPU", meta.gpu || "–"),
       metaItem("calendar", "Results", meta.last_result || meta.generated || "–"),
       meta.weights_repo ? metaItem("tag", "Weights", meta.weights_repo.repo, meta.weights_repo.url) : null,
+      meta.wandb ? metaItem("graph", "W&B", meta.wandb.project, meta.wandb.url) : null,
       h("div", { class: "pm-lb-meta__progress", "data-tip": `Sweeps\n${model.finished} of ${model.total} finished\n${model.running} running` },
         h("span", { class: "pm-lb-meta__label", text: "Sweeps" }),
         h("span", { class: "pm-lb-meta__value", text: `${model.finished}/${model.total}` }),
@@ -717,7 +718,9 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
         h("p", { class: "pm-lb-hint", text: "Same run, with the overrides spelled out:" }),
         codeBlock(e.cmd_explicit, { wrap: true }),
         e.weights ? h("p", { class: "pm-lb-hint" }, "The weights, resolved config, command, scores and versions of this run are on ",
-          h("a", { href: e.weights, target: "_blank", rel: "noopener", text: "Hugging Face" }), ".") : null);
+          h("a", { href: e.weights, target: "_blank", rel: "noopener", text: "Hugging Face" }), ".") : null,
+        e.wandb ? h("p", { class: "pm-lb-hint" }, "Its training curves, per-epoch metrics, figures and GPU and CPU usage are on ",
+          h("a", { href: e.wandb, target: "_blank", rel: "noopener", text: "Weights & Biases" }), ".") : null);
 
       // Score distribution of the best config (SVG written by the evaluation), inlined so that it
       // follows the theme of the page

@@ -100,7 +100,8 @@ pidsmaker benchmark run my_bench.yml --out bench/ --parallel 4 --gpus 0,1
 | `--timeout_h H`, `--threads T` | Time limit of a config; CPU threads per job (default: #CPUs / parallel). |
 | `--keep_artifacts models\|all\|none` | What is kept of the artifacts of a finished job (default `models`: the models and evaluation outputs). The bundle of the best config is written in every case. |
 | `--no_scores` | Does not bundle the scores of the best configs (they can be large on big datasets). |
-| `--wandb` | Logs the runs to Weights & Biases. |
+| `--wandb_project ENTITY/PROJECT` | Logs each config as a run of this [W&B](#weights-biases) project (offline, uploaded with `pidsmaker benchmark wandb`). |
+| `--wandb_online` | With `--wandb_project`, logs the runs online as they run. |
 | `--dry-run` | Prints the jobs and exits. |
 
 `Ctrl-C` stops the running configs; the same command resumes. `pidsmaker benchmark status bench/` shows each job: done (with its best config and score), running (config and time), stopped or pending.
@@ -182,6 +183,18 @@ cd docs && zensical serve
 
 This replaces the data of the leaderboard of the docs in your clone; `git checkout docs/docs/assets/leaderboard` restores it.
 
+## Weights & Biases
+
+With `--wandb_project <entity>/<project>`, each config is a run of that project: its per-epoch losses and metrics, evaluation figures, config, and GPU, CPU and memory usage. Runs are named `<job>/<config>` (e.g. `velox__CADETS_E3/lr0.001_h64`), grouped by job, and tagged with the system, the dataset and the spec. They are logged **offline**, in the folder of each config, so that a network or W&B outage does not stop the benchmark; upload them at the end (or as it goes, it can be run again):
+
+```shell
+pidsmaker benchmark run leaderboard --out bench/ --wandb_project <entity>/<project>
+pidsmaker benchmark wandb bench/            # uploads the runs, tags the best and default configs
+pidsmaker benchmark leaderboard bench/      # links each result to its run
+```
+
+Only the attempt that produced the result of each config is uploaded, not interrupted ones. The upload needs a W&B key: `wandb login`, `WANDB_API_KEY`, or a `WANDB_API_KEY=...` line in a `.env` file of the working directory or of PIDSMaker (also read for `HF_TOKEN`). To share the results read-only, make the project public in its settings on W&B (anyone can view it, only its members can edit it), and publish a [report](https://docs.wandb.ai/guides/reports/) of the panels to show.
+
 ## Publish the best models
 
 ```shell
@@ -201,7 +214,7 @@ mkdir -p weights/velox/CADETS_E3 && cp -r models/CADETS_E3/velox/weights/* weigh
 $(cat models/CADETS_E3/velox/command.txt) --from_weights
 ```
 
-`--from_weights` loads the models trained by the standard training loop (`state_dict.pkl`) and word2vec features; for the other systems (e.g. the submodels of ThreaTrace, `submodels.pkl`), the bundled weights are for analysis, and the command retrains.
+`--from_weights` loads the weights of the detector (`state_dict.pkl`, or `submodels.pkl` for ThreaTrace) and the models of the featurization (`weights/featurization/`, e.g. word2vec, fasttext, doc2vec or graph2vec) instead of training them, so the evaluation reproduces the bundled metrics. Run it in a new `--artifact_dir`: with the artifacts of a trained run, the cached results would be reused.
 
 and to analyse the scores:
 

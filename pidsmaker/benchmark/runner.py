@@ -120,6 +120,7 @@ def plan_jobs(spec, tuned=False, run_n_times=None, systems=None, datasets=None, 
                 "search": {k: [kind, vals] for k, (kind, vals) in search.items()},
                 "follow": spec["follow"], "metric": metric or spec["metric"], "tiebreak": spec["tiebreak"],
                 "n_runs": n, "mode": "tuned" if tuned else ("search" if search else "single"),
+                "spec": spec["name"],
                 "tuned": bool(search), "code": code, "version": version,
                 "timeout_h": spec.get("timeout_h"),
             }
@@ -189,7 +190,8 @@ def resolve_values(model, dataset, args, keys):
 
 class Runner:
     def __init__(self, out, jobs, parallel=1, gpus=None, threads=None, timeout_h=None,
-                 keep_artifacts="models", wandb=False, python=None, log=print, bundle_scores=True):
+                 keep_artifacts="models", wandb_project=None, wandb_online=False, python=None, log=print,
+                 bundle_scores=True):
         self.out = os.path.abspath(out)
         self.jobs = jobs
         self.parallel = max(1, parallel)
@@ -198,7 +200,10 @@ class Runner:
         self.timeout_h = timeout_h
         self.keep_artifacts = keep_artifacts
         self.bundle_scores = bundle_scores
-        self.wandb = wandb
+        # W&B: `<entity>/<project>` (or `<project>`, in the default entity); each config is a run,
+        # logged offline in its folder unless `wandb_online` (see sync_wandb)
+        self.wandb_project = wandb_project
+        self.wandb_online = wandb_online
         self.python = python or sys.executable
         self.log = log
         self.host = socket.gethostname()
@@ -215,8 +220,6 @@ class Runner:
         if job["n_runs"] > 1:
             cmd += ["--experiment=run_n_times",
                     f"--experiment.uncertainty.deep_ensemble.iterations={job['n_runs']}"]
-        if self.wandb:
-            cmd.append("--wandb")
         return cmd
 
     def run_config(self, job, slot, name, args, values, effective):
@@ -233,7 +236,20 @@ class Runner:
         cmd = self.command(job, os.path.join(run_dir, "artifacts"), res_file, args)
         env = {**os.environ, **REPRODUCIBLE_ENV, "PYTHONUNBUFFERED": "1",
                "OMP_NUM_THREADS": str(self.threads), "MKL_NUM_THREADS": str(self.threads)}
-        if not self.wandb:
+        wandb_info = None
+        if self.wandb_project:
+            entity, _, project = self.wandb_project.rpartition("/")
+            run_id = hashlib.sha1(f"{job['id']}/{name}/{time.time()}/{os.getpid()}".encode()).hexdigest()[:16]
+            tags = [job["board"], job["dataset"], job.get("spec", ""), job["mode"]]
+            cmd += ["--wandb", f"--project={project}", f"--exp={job['id']}/{name}",
+                    f"--tags={','.join(t for t in tags if t)}"]
+            env.update(WANDB_RUN_ID=run_id, WANDB_RUN_GROUP=job["id"], WANDB_DIR=cfg_dir,
+                       WANDB_MODE="online" if self.wandb_online else "offline")
+            if entity:
+                env["WANDB_ENTITY"] = entity
+            wandb_info = {"entity": entity or None, "project": project, "id": run_id,
+                          "mode": env["WANDB_MODE"]}
+        else:
             env["WANDB_MODE"] = "disabled"
         if self.gpus:
             env["CUDA_VISIBLE_DEVICES"] = str(self.gpus[slot % len(self.gpus)])
@@ -260,7 +276,7 @@ class Runner:
             raise KeyboardInterrupt
         info = {"name": name, "args": args, "values": values, **effective, "returncode": rc,
                 "timed_out": timed_out, "wall_s": round(time.time() - start, 1), "host": self.host,
-                "end": time.time()}
+                "end": time.time(), "wandb": wandb_info}
         _write_json(info_file, info)
         info["result"] = _read_json(res_file)
         status = "ok" if info["result"] else ("timed out" if timed_out else f"failed ({rc})")
@@ -488,9 +504,10 @@ def bundle_dir(out, job):
     return os.path.join(out, "best", job["dataset"], job["board"])
 
 
-def _copy_models(src_dir, dst_dir):
-    """Copies the weights of the kept epoch(s) of trained_models/ (model_epoch_<n>/...), flat,
-    as `--from_weights` reads them (state_dict.pkl)."""
+def _copy_models(src_dir, dst_dir, epoch=None):
+    """Copies the weights of trained_models/ (those of `model_epoch_<epoch>/`, the selected
+    epoch, when given; triage may keep another one), flat, as `--from_weights` reads them
+    (state_dict.pkl), and the other files of the folder (e.g. the models of a featurization)."""
     copied = []
     if not src_dir or not os.path.isdir(src_dir):
         return copied
@@ -498,6 +515,8 @@ def _copy_models(src_dir, dst_dir):
         for f in files:
             rel = os.path.relpath(os.path.join(root, f), src_dir)
             parts = rel.split(os.sep)
+            if parts[0].startswith("model_epoch_") and epoch is not None and parts[0] != f"model_epoch_{epoch}":
+                continue
             dst_rel = os.path.join(*parts[1:]) if parts[0].startswith("model_epoch_") and len(parts) > 1 else rel
             dst = os.path.join(dst_dir, dst_rel)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -552,13 +571,15 @@ def bundle_best(out, job, best, summary, scores=True):
     runs = result.get("runs") or [result]
     weights, score_files = [], []
     for i, p in enumerate(paths):
+        epoch = (runs[i] if i < len(runs) else {}).get("epoch")
         wdir = os.path.join(dst, "weights") if len(paths) == 1 else os.path.join(dst, "weights", f"run_{i + 1}")
-        weights += [os.path.relpath(os.path.join(wdir, f), dst) for f in _copy_models(p.get("trained_models"), wdir)]
         weights += [os.path.relpath(os.path.join(wdir, f), dst)
-                    for f in _copy_models(p.get("featurization_models"), wdir)]
+                    for f in _copy_models(p.get("trained_models"), wdir, epoch)]
+        fdir = os.path.join(wdir, "featurization")  # where --from_weights reads them
+        weights += [os.path.relpath(os.path.join(fdir, f), dst)
+                    for f in _copy_models(p.get("featurization_models"), fdir)]
         if i == 0 and p.get("config") and os.path.exists(p["config"]):
             shutil.copy2(p["config"], os.path.join(dst, "config.yml"))
-        epoch = (runs[i] if i < len(runs) else {}).get("epoch")
         if scores:
             sdir = os.path.join(dst, "scores") if len(paths) == 1 else os.path.join(dst, "scores", f"run_{i + 1}")
             score_files += [os.path.relpath(os.path.join(sdir, f), dst)
@@ -634,7 +655,8 @@ def model_card(meta):
         "test edge: `srcnode`, `dstnode`, `time`, `edge_type`, its score `loss` and labels) and, for "
         "node-level systems, `node_scores.parquet` (`node`, `score`, `y_true`, `y_pred`, `attack`, -1 "
         "if benign). Node ids are the `index_id` of the nodes in the dataset;",
-        "- `weights/`: the weights of the best epoch (`state_dict.pkl`, and the featurization models)"
+        "- `weights/`: the weights of the best epoch (`state_dict.pkl`, or `submodels.pkl` for ThreaTrace) "
+        "and the models of the featurization (`featurization/`)"
         + (", one folder per run" if meta["n_runs"] > 1 else "") + ".",
         "",
         "To evaluate with these weights instead of training, copy `weights/` to "
@@ -758,3 +780,66 @@ def merge(dst, sources, artifacts=False, log=print):
     _write_json(os.path.join(dst, "jobs.json"), list(jobs.values()))
     log(f"Merged {copied} finished jobs from {len(sources)} folders into {dst} ({len(jobs)} jobs)")
     return copied
+
+
+# --------------------------------------------------------------------------------------------
+# Weights & Biases
+
+
+def sync_wandb(out, log=print):
+    """Uploads the W&B runs of a benchmark logged offline (`wandb sync`), tags the best and default
+    config of each job (`best`, `default`), and writes <out>/wandb.json: the project and the
+    URL of each run, used by the leaderboard. Only the run of the attempt that produced the
+    result of each config is uploaded (not those of interrupted attempts). Can be run again."""
+    import glob
+
+    jobs = _read_json(os.path.join(out, "jobs.json")) or []
+    record = {"runs": {}}
+    api = None
+    synced = tagged = 0
+    for job in jobs:
+        s = _read_json(os.path.join(out, "runs", job["id"], "summary.json"))
+        for cfg_dir in sorted(glob.glob(os.path.join(out, "runs", job["id"], "*", "info.json"))):
+            info = _read_json(cfg_dir) or {}
+            w = info.get("wandb")
+            if not w:
+                continue
+            cfg_dir = os.path.dirname(cfg_dir)
+            if w.get("mode") == "offline":
+                runs = glob.glob(os.path.join(cfg_dir, "wandb", f"offline-run-*-{w['id']}"))
+                if not runs:
+                    log(f"  {job['id']}/{info['name']}: no offline run of id {w['id']}")
+                    continue
+                if not glob.glob(os.path.join(runs[0], "*.wandb.synced")):
+                    cmd = [sys.executable, "-m", "wandb", "sync", runs[0], "--project", w["project"]]
+                    if w.get("entity"):
+                        cmd += ["--entity", w["entity"]]
+                    r = subprocess.run(cmd, capture_output=True, text=True)
+                    if r.returncode != 0:
+                        log(f"  {job['id']}/{info['name']}: wandb sync failed: {(r.stderr or r.stdout).strip()[-300:]}")
+                        continue
+                    synced += 1
+            if api is None:
+                import wandb
+
+                api = wandb.Api(timeout=60)
+            entity = w.get("entity") or api.default_entity
+            path = f"{entity}/{w['project']}/{w['id']}"
+            record.update(entity=entity, project=w["project"], url=f"https://wandb.ai/{entity}/{w['project']}")
+            url = f"https://wandb.ai/{entity}/{w['project']}/runs/{w['id']}"
+            record["runs"].setdefault(job["id"], {})[info["name"]] = url
+            want = {t for t, c in (("best", (s or {}).get("best")), ("default", (s or {}).get("default")))
+                    if c == info["name"]}
+            if want:
+                try:
+                    run = api.run(path)
+                    if not want <= set(run.tags):
+                        run.tags = sorted(set(run.tags) | want)
+                        run.update()
+                        tagged += 1
+                except Exception as e:  # noqa: BLE001
+                    log(f"  {job['id']}/{info['name']}: could not tag the run: {e!r}")
+    _write_json(os.path.join(out, "wandb.json"), record)
+    log(f"W&B: {synced} runs uploaded, {tagged} tagged, {sum(len(v) for v in record['runs'].values())} "
+        f"runs in {record.get('url', 'no project')}")
+    return record

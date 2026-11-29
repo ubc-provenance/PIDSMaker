@@ -342,3 +342,104 @@ def test_upload_index_and_dry_run(fake):
     assert "CADETS_E3/velox" in readme and "abc1234" in readme
     assert "user/bench" in index_readme([], "user/bench")
     assert not os.path.exists(os.path.join(out, "hf.json"))
+
+
+def test_from_weights_loads_the_featurization_models(tmp_path):
+    from types import SimpleNamespace
+
+    from pidsmaker.tasks.featurization import load_featurization_weights
+
+    weights = tmp_path / "weights"
+    (weights / "featurization").mkdir(parents=True)
+    (weights / "featurization" / "doc2vec_model.model").write_text("m")
+    model_dir = tmp_path / "artifacts" / "stored_models"
+    cfg = SimpleNamespace(_from_weights=True, _from_weights_path=str(weights),
+                          featurization=SimpleNamespace(_model_dir=str(model_dir)))
+    assert load_featurization_weights(cfg)
+    assert (model_dir / "doc2vec_model.model").read_text() == "m"
+    cfg._from_weights_path = str(tmp_path / "none")  # no featurization folder: trained as usual
+    assert not load_featurization_weights(cfg)
+    cfg._from_weights = False
+    assert not load_featurization_weights(cfg)
+
+
+def test_wandb_runs_and_links(fake):
+    from pidsmaker.benchmark.leaderboard import build
+
+    out, _, _, _ = run(fake, write_spec(fake, SPEC), systems=["velox"], datasets=["CADETS_E3"],
+                       wandb_project="my-team/leaderboard")
+    cfg_dir = os.path.join(out, "runs", "velox__CADETS_E3", "lr0.001_h64")
+    cmd = open(os.path.join(cfg_dir, "cmd.txt")).read()
+    assert "--wandb --project=leaderboard --exp=velox__CADETS_E3/lr0.001_h64" in cmd
+    assert "--tags=velox,CADETS_E3" in cmd
+    info = json.load(open(os.path.join(cfg_dir, "info.json")))
+    assert info["wandb"]["entity"] == "my-team" and info["wandb"]["mode"] == "offline" and len(info["wandb"]["id"]) == 16
+    # No offline run was logged by the fake pipeline: nothing to upload, no API call
+    logs = []
+    record = runner_mod.sync_wandb(out, log=logs.append)
+    assert record["runs"] == {} and any("no offline run" in m for m in logs)
+    # The leaderboard links the run of the best config
+    with open(os.path.join(out, "wandb.json"), "w") as f:
+        json.dump({"entity": "my-team", "project": "leaderboard", "url": "https://wandb.ai/my-team/leaderboard",
+                   "runs": {"velox__CADETS_E3": {"lr0.001_h64": "https://wandb.ai/x/runs/1"}}}, f)
+    data, _ = build(out, os.path.join(out, "lb"), log=lambda m: None)
+    assert data["entries"]["velox/CADETS_E3"]["wandb"] == "https://wandb.ai/x/runs/1"
+    assert data["meta"]["wandb"]["project"] == "my-team/leaderboard"
+
+
+def test_rcaid_kmeans_medians_are_saved_with_the_weights():
+    import torch
+
+    from pidsmaker.objectives.predict_process_tag import ProcessTagPrediction
+
+    def make():
+        return ProcessTagPrediction(torch.nn.Linear(4, 3), node_classes=[0, 1], num_known=2,
+                                    balanced_loss=False, detection="kmeans", k_values=(2, 3))
+
+    trained = make()
+    trained._sample_train_embeddings(torch.randn(200, 4, generator=torch.Generator().manual_seed(0)))
+    state = trained.state_dict()
+    loaded = make()  # never trained: no training embeddings
+    loaded.load_state_dict(state)
+    assert torch.equal(loaded._cluster_medians(torch.device("cpu")), trained._cluster_medians(torch.device("cpu")))
+
+
+def test_flash_node_embeddings_are_the_same_with_several_processes(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from gensim.models import Word2Vec
+
+    from pidsmaker.featurization.feat_inference_methods import feat_inference_flash as flash
+
+    words = [f"w{i}" for i in range(50)]
+    rng = np.random.default_rng(0)
+    corpus = [list(rng.choice(words, 8)) for _ in range(200)]
+    Word2Vec(corpus, vector_size=8, min_count=1, workers=1, seed=0, epochs=2).save(
+        str(tmp_path / "word2vec_model_final.model"))
+    node2corpus = {i: list(rng.choice(words + ["oov"], rng.integers(0, 30))) for i in range(12000)}
+    monkeypatch.setattr(flash, "get_node2corpus", lambda cfg, splits: node2corpus)
+    cfg = SimpleNamespace(featurization=SimpleNamespace(_model_dir=str(tmp_path), emb_dim=8), _num_workers=1)
+    one = flash.main(cfg)
+    cfg._num_workers = 4
+    four = flash.main(cfg)
+    assert list(one) == list(four) == list(node2corpus)
+    assert all(np.array_equal(one[k], four[k]) for k in one)
+
+
+def test_encoder_states_are_saved_with_the_weights():
+    import torch
+
+    from pidsmaker.encoders.gru import GRU
+    from pidsmaker.encoders.textrcnn import TextRCNN
+
+    rcnn = TextRCNN(emb_dim=4, hid_dim=3, num_layers=1, sequence_length=2)
+    rcnn.history = [torch.randn(1, 4), torch.randn(1, 4)]
+    loaded = TextRCNN(emb_dim=4, hid_dim=3, num_layers=1, sequence_length=2)
+    loaded.load_state_dict(rcnn.state_dict())
+    assert len(loaded.history) == 2 and all(torch.equal(a, b) for a, b in zip(loaded.history, rcnn.history))
+
+    gru = GRU(4, 4, device="cpu")
+    gru.hidden = torch.randn(1, 4)
+    loaded = GRU(4, 4, device="cpu")
+    loaded.load_state_dict(gru.state_dict())
+    assert torch.equal(loaded.hidden, gru.hidden)
