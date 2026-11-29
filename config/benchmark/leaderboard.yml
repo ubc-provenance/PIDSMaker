@@ -17,7 +17,7 @@
 # Velox + SPIDER needs the SPIDER weights (docs: Pretrained encoders): set
 # PIDSMAKER_SPIDER_WEIGHTS to their folder, or leave it out with --systems.
 name: leaderboard
-description: The leaderboard of the docs (18 systems, 9 datasets).
+description: The leaderboard of the docs (18 systems, 9 datasets), each searched.
 
 datasets: [CADETS_E3, THEIA_E3, CLEARSCOPE_E3, CLEARSCOPE_E5, THEIA_E5, optc_h051, optc_h201, optc_h501, ATLASV2_EDR]
 
@@ -31,40 +31,33 @@ tiebreak: discrimination
 run_n_times: 1
 
 systems:
-  velox: {}
-  threatrace: {}
-  anomal_e:
-    args: [--batching.edge_features=edge_type]   # network IDSs on provenance datasets
-  magic: {}
-  egraphsage:
-    args: [--batching.edge_features=edge_type]
-  argus:
-    args: [--batching.edge_features=edge_type]
-  rcaid: {}
-  nodlink: {}
-  euler: {}
-  flash: {}
+  # The slowest first (sweep times of the previous runs), so that the long jobs start early
+  # and are spread over the shards (--shard takes every n-th job)
+  jbeil: {}
+  ocrapt: {}
+  prographer:
+    args: [--evaluation.used_method=node_evaluation]  # per node, to be ranked on adp_score
   shadewatcher: {}
   orthrus: {}
   kairos: {}
-  ocrapt: {}
-  lares:
-    args: [--batching.edge_features=edge_type]
-  prographer:
-    args: [--evaluation.used_method=node_evaluation]  # per node, to be ranked on adp_score
-  jbeil: {}
   velox_spider:
     model: pretrained_velox
     name: Velox + SPIDER
-    search: none          # the hyperparameters of the SPIDER paper
     args: ["--featurization.pretrained.weights_path=${PIDSMAKER_SPIDER_WEIGHTS}"]
     dataset_args:
-      CADETS_E3: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64, --training.num_epochs=22]
-      THEIA_E3: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
-      CLEARSCOPE_E3: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
-      CLEARSCOPE_E5: [--training.lr=0.0001, --training.node_hid_dim=128, --training.node_out_dim=128]
-      THEIA_E5: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
-      optc_h051: [--training.lr=0.0001, --training.node_hid_dim=256, --training.node_out_dim=256]
-      optc_h201: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
-      optc_h501: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
-      ATLASV2_EDR: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
+      CADETS_E3: [--training.num_epochs=22]   # as in the SPIDER paper
+  euler: {}
+  rcaid: {}
+  nodlink: {}
+  flash: {}
+  velox: {}
+  magic: {}
+  argus:
+    args: [--batching.edge_features=edge_type]   # network IDSs on provenance datasets
+  egraphsage:
+    args: [--batching.edge_features=edge_type]
+  lares:
+    args: [--batching.edge_features=edge_type]
+  anomal_e:
+    args: [--batching.edge_features=edge_type]
+  threatrace: {}

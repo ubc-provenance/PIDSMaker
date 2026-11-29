@@ -501,8 +501,9 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
             else:
                 # The args of the best config but those of the system (the extra args of the job)
                 extra = set(job.get("extra", []))
-                ov = deep_merge(extra_overrides([a for a in best_args if a not in extra]),
-                                extra_overrides(job.get("extra", [])))
+                # As on the command line, the searched values (after the args of the system) win
+                ov = deep_merge(extra_overrides(job.get("extra", [])),
+                                extra_overrides([a for a in best_args if a not in extra]))
                 metric = s.get("metric", "adp_score")
                 header = [
                     f"Tuned hyperparameters of {name} on {ds}, loaded with `--tuned`"
