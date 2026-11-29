@@ -56,8 +56,10 @@ The `pidsmaker` command sets `PYTHONHASHSEED=0` and `CUBLAS_WORKSPACE_CONFIG=:40
 pidsmaker pretrained_velox THEIA_E3 --tuned --featurization.pretrained.weights_path=$PWD/weights/spider
 ```
 
-The page and the tuned configs are generated from the results of the sweeps:
+The page and the tuned configs are generated from the results of the sweeps, which are in the repo (`scripts/leaderboard/results/`: the summary of every job, with the metrics of each config):
 
 ```shell
-python scripts/leaderboard/build_leaderboard.py --results /path/to/tuning
+python scripts/leaderboard/build_leaderboard.py
 ```
+
+After new sweeps, `python scripts/leaderboard/sync_results.py --from /path/to/tuning` copies their results into the repo first.

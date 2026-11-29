@@ -1,9 +1,13 @@
 """Builds the leaderboard of the docs (docs/docs/guide/leaderboard.md) from the results of the
 hyperparameter sweeps, and writes the tuned configs loaded by `--tuned`.
 
-    python scripts/leaderboard/build_leaderboard.py --results /home/artifacts/bench_docs/tuning
+    python scripts/leaderboard/build_leaderboard.py
 
-The results folder is the one of the sweep harness (`harness/tune_job.py`):
+By default, the results are those copied into this repo, in scripts/leaderboard/results/ (by
+`sync_results.py`, from the folder of the sweeps): the leaderboard is rebuilt from the repo alone.
+`--results <folder of the sweeps>` reads them from the sweeps instead.
+
+The results folder has the layout of the folder of the sweep harness (`harness/tune_job.py`):
 - `jobs.json`: one job per system and dataset (`<system>__<dataset>`), with the default lr and
   widths of the system and its extra CLI args; `velox_spider__<dataset>` jobs run Velox with the
   pretrained SPIDER encoder once, at the hyperparameters of the SPIDER paper. Jobs whose id
@@ -13,6 +17,7 @@ The results folder is the one of the sweep harness (`harness/tune_job.py`):
   are still running or queued.
 - `code_<sha>/`: the snapshot of PIDSMaker the jobs ran (its version and commit are reported).
 - `envs/pids-up/`: the Python env of the runs (torch and PyG versions are reported).
+- `env.json` (in the copy of the repo, instead of `code_<sha>/` and `envs/`): those versions.
 
 Nothing is run: the config of each run is resolved with PIDSMaker's own config code
 (`get_yml_cfg`), from the same args as the run's `cmd.txt`.
@@ -45,6 +50,8 @@ import yaml
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO)  # this checkout of PIDSMaker, not an installed one
+# The results of the sweeps, copied into the repo by sync_results.py
+RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 
 # Datasets of the leaderboard, in the order of the page: one ladder per dataset, and the mean
 # over all of them. Override with --datasets.
@@ -254,8 +261,13 @@ def fmt_hp(v):
 # Metadata
 
 
-def metadata(results, jobs, summaries, gpu):
-    codes = sorted({j["code"] for j in jobs if j["id"] in summaries} or {j["code"] for j in jobs})
+def env_versions(results, codes):
+    """PIDSMaker version of the code snapshots and torch/PyG/CUDA/Python versions of the env of
+    the runs, from `env.json` (written by sync_results.py) or else from `code_<sha>/` and
+    `envs/pids-up/` in the sweep folder."""
+    env_file = os.path.join(results, "env.json")
+    if os.path.exists(env_file):
+        return json.load(open(env_file))
     version = None
     for c in codes:
         pp = os.path.join(results, f"code_{c}", "pyproject.toml")
@@ -278,14 +290,23 @@ def metadata(results, jobs, summaries, gpu):
     if torch and "+cu" in torch:
         cu = torch.split("+cu")[1]
         cuda, torch = f"{cu[:-1]}.{cu[-1]}", torch.split("+")[0]
+    return {"pidsmaker": version, "torch": torch, "cuda": cuda, "pyg": pkgs.get("torch_geometric"),
+            "python": python}
+
+
+def metadata(results, jobs, state, summaries, gpu):
+    codes = sorted({j["code"] for j in jobs if j["id"] in summaries} or {j["code"] for j in jobs})
+    env = env_versions(results, codes)
     ends = []
     for s in summaries.values():
-        p = os.path.join(results, "collected", f"{s['job_id']}.json")
-        ends.append(os.path.getmtime(p))
+        end = state.get(s["job_id"], {}).get("end")
+        if end is None:  # no state: when the summary was collected
+            end = os.path.getmtime(os.path.join(results, "collected", f"{s['job_id']}.json"))
+        ends.append(end)
     last = max(ends) if ends else None
     return {
-        "pidsmaker": version, "commit": codes[-1] if codes else None, "commits": codes,
-        "torch": torch, "cuda": cuda, "pyg": pkgs.get("torch_geometric"), "python": python,
+        "pidsmaker": env["pidsmaker"], "commit": codes[-1] if codes else None, "commits": codes,
+        "torch": env["torch"], "cuda": env["cuda"], "pyg": env["pyg"], "python": env["python"],
         "gpu": gpu, "last_result": last and dt.datetime.fromtimestamp(last).strftime("%Y-%m-%d"),
         "generated": dt.date.today().isoformat(),
         "repo": "https://github.com/ubc-provenance/PIDSMaker",
@@ -297,8 +318,9 @@ def metadata(results, jobs, summaries, gpu):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--results", default="/home/artifacts/bench_docs/tuning",
-                    help="Folder of the sweeps (jobs.json, collected/, ...)")
+    ap.add_argument("--results", default=RESULTS,
+                    help="Folder of the results: the copy in this repo (default, see sync_results.py), "
+                         "or the folder of the sweeps (jobs.json, collected/, ...)")
     ap.add_argument("--out", default=os.path.join(REPO, "docs", "docs", "assets", "leaderboard"),
                     help="Folder of the data files of the page")
     ap.add_argument("--config-dir", default=os.path.join(REPO, "config", "tuned_baselines"),
@@ -485,7 +507,7 @@ def main():
         systems.append({"id": bid, "name": name, "family": fam, "model": "pretrained_velox" if bid == SPIDER else bid,
                         "tuned": bid != SPIDER, "no_adp": no_adp})
 
-    meta = metadata(results, jobs, summaries, opts.gpu)
+    meta = metadata(results, jobs, state, summaries, opts.gpu)
     data = {"meta": meta, "datasets": datasets, "systems": systems, "entries": entries,
             "search": {"lr_factors": LR_FACTORS, "width_factors": WIDTH_FACTORS, "metric": "adp_score",
                        "tiebreak": "discrimination"},
