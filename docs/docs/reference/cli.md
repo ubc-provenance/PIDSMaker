@@ -5,7 +5,7 @@ description: The pidsmaker command, its flags, the download of datasets, the env
 
 # Command line
 
-The `pidsmaker` command is the single entry point of the framework: it runs a system on a dataset, and [downloads datasets](#downloading-datasets). Besides the [task arguments](tasks.md), a run accepts the flags below, which control how it is executed rather than what it computes.
+The `pidsmaker` command is the single entry point of the framework: it runs a system on a dataset, [downloads datasets](#downloading-datasets), and [runs benchmarks](../guide/run-benchmark.md) (`pidsmaker benchmark run|status|leaderboard|upload`). Besides the [task arguments](tasks.md), a run accepts the flags below, which control how it is executed rather than what it computes.
 { .lead }
 
 ```shell
@@ -40,6 +40,8 @@ These flags don't change the results, nor the task hashes. See [Performance](../
 | `--num_workers N` | `min(8, #CPUs)` | Number of processes for CPU-bound preprocessing such as graph construction. |
 | `--no_shared_node_features` | off | Stores node features per batch instead of in a shared table rebuilt for each batch. Uses much more memory; for debugging. |
 | `--keep_best_epoch_only` | off | At the end of the pipeline, deletes the loss files, evaluation pickles and weights of all epochs except the best one (stats and plots are kept). Re-running evaluation afterwards only considers the kept epoch. |
+| `--save_weights` | off | Saves the model weights of each epoch in `trained_models/model_epoch_<n>/` (with `--keep_best_epoch_only`, only those of the best epoch are kept), e.g. to publish them or reuse them with `--from_weights`. |
+| `--metrics_file PATH` | none | Writes the final metrics of the run to a JSON file: those of the best epoch, or with `--experiment=run_n_times` their mean, std, min and max over the runs and the metrics of each run, with the paths of the outputs of each run. Used by [`pidsmaker benchmark`](../guide/run-benchmark.md). |
 
 ## Experiment tracking
 

@@ -1,0 +1,344 @@
+"""`pidsmaker benchmark` (pidsmaker/benchmark/): specs, the coordinate search, the runner (resume,
+plans, shards, run_n_times), the bundles of the best configs, the leaderboard, and the score
+distribution figure. The pipeline is replaced by a small script that writes what it writes."""
+
+import json
+import os
+import sys
+import textwrap
+import xml.etree.ElementTree as ET
+
+import numpy as np
+import pytest
+
+from pidsmaker.benchmark import runner as runner_mod
+from pidsmaker.benchmark.spec import (
+    SpecError,
+    config_args,
+    config_name,
+    load_spec,
+    rank_key,
+    stage_candidates,
+)
+
+pytestmark = pytest.mark.no_database
+
+DEFAULTS = {"training.lr": 0.0001, "training.node_hid_dim": 128, "training.node_out_dim": 128}
+
+# Stands for `python -m pidsmaker.cli <model> <dataset> --artifact_dir=... --metrics_file=... <args>`:
+# adp_score peaks at lr=0.001 and node_hid_dim=64; writes weights, scores, a figure and the
+# metrics file (with the paths of the outputs of each run) as the pipeline does
+FAKE_PIPELINE = textwrap.dedent('''
+    import json, math, os, sys
+    import pandas as pd, torch
+    args = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
+    lr = float(args.get("training.lr", 1e-4)); hid = int(args.get("training.node_hid_dim", 128))
+    n = int(args.get("experiment.uncertainty.deep_ensemble.iterations", 1)) if "experiment" in args else 1
+    if args.get("fail_on") and args["fail_on"] in sys.argv[1]:
+        sys.exit(3)
+    art = args["artifact_dir"]
+    base = 1 - abs(math.log10(lr) + 3) / 4 - abs(math.log2(hid / 64)) / 10
+    runs, paths = [], []
+    for i in range(n):
+        tag = f"{lr}_{hid}_{i}"
+        models = os.path.join(art, "training", "training", "a" * 8 + tag, "trained_models")
+        evald = os.path.join(art, "evaluation", "evaluation", "b" * 8 + tag, "precision_recall_dir")
+        os.makedirs(os.path.join(models, "model_epoch_2"), exist_ok=True)
+        os.makedirs(evald, exist_ok=True)
+        torch.save({"w": torch.ones(2)}, os.path.join(models, "model_epoch_2", "state_dict.pkl"))
+        open(os.path.join(evald, "distribution_model_epoch_2.svg"), "w").write("<svg xmlns='http://www.w3.org/2000/svg'/>")
+        torch.save(pd.DataFrame({"srcnode": [1, 2], "dstnode": [2, 3], "loss": [0.1, 0.9]}),
+                   os.path.join(evald, "edge_scores_model_epoch_2.pkl"))
+        torch.save({"pred_scores": [0.1, 0.9], "y_preds": [0, 1], "y_truth": [0, 1], "nodes": [5, 7],
+                    "node2attacks": {7: {0}}}, os.path.join(evald, "scores_model_epoch_2.pkl"))
+        # bulky artifacts, deleted by the prune
+        big = os.path.join(art, "construction", "construction", "c" * 8, "nx")
+        os.makedirs(big, exist_ok=True)
+        open(os.path.join(big, "graph.pkl"), "w").write("x" * 100)
+        config = os.path.join(os.path.dirname(os.path.dirname(evald)), "run_config.yml")
+        open(config, "w").write("training:\\n  lr: %s\\n" % lr)
+        runs.append({"adp_score": base - i * 0.01, "discrimination": 0.5, "auc": 0.9, "epoch": 2})
+        paths.append({"trained_models": models, "featurization_models": None, "evaluation": evald,
+                      "config": config, "seeds": {"training": i}})
+    if n > 1:
+        vals = [r["adp_score"] for r in runs]
+        mean = sum(vals) / n
+        metrics = {"adp_score_mean": mean, "adp_score_std": 0.01, "discrimination_mean": 0.5,
+                   "discrimination_std": 0.0, "auc_mean": 0.9, "epoch_mean": 2, "n_runs": n, "runs": runs}
+    else:
+        metrics = {**runs[0], "n_runs": 1}
+    metrics["paths"] = paths
+    json.dump(metrics, open(args["metrics_file"], "w"))
+''')
+
+
+@pytest.fixture
+def fake(tmp_path, monkeypatch):
+    script = tmp_path / "fake_pipeline.py"
+    script.write_text(FAKE_PIPELINE)
+
+    def command(self, job, art_dir, result_file, args):
+        cmd = [sys.executable, str(script), f"{job['system']}:{job['dataset']}", f"--artifact_dir={art_dir}",
+               f"--metrics_file={result_file}", *args]
+        if job["n_runs"] > 1:
+            cmd += ["--experiment=run_n_times", f"--experiment.uncertainty.deep_ensemble.iterations={job['n_runs']}"]
+        return cmd
+
+    monkeypatch.setattr(runner_mod.Runner, "command", command)
+    monkeypatch.setattr(runner_mod, "resolve_values",
+                        lambda model, dataset, args, keys: {k: DEFAULTS.get(k) for k in keys})
+    monkeypatch.setattr(runner_mod, "environment", lambda: {"pidsmaker": "test", "commit": "abc1234"})
+    return tmp_path
+
+
+def write_spec(tmp_path, text, name="spec.yml"):
+    p = tmp_path / name
+    p.write_text(textwrap.dedent(text))
+    return str(p)
+
+
+SPEC = """
+    datasets: [CADETS_E3, THEIA_E3]
+    search:
+      training.lr: [1, 0.1, 10]
+      training.node_hid_dim: [0.5, 2]
+    systems:
+      velox: {}
+      fixed:
+        model: velox
+        name: Fixed velox
+        search: none
+        dataset_args:
+          THEIA_E3: [--training.lr=0.01]
+"""
+
+
+def run(tmp_path, spec_file, out="out", **kw):
+    spec, jobs = runner_mod.load_spec_and_jobs(spec_file, **{k: kw.pop(k) for k in list(kw)
+                                                            if k in ("run_n_times", "tuned", "systems", "datasets", "metric")})
+    out = str(tmp_path / out)
+    runner_mod.write_out(out, spec, jobs)
+    logs = []
+    r = runner_mod.Runner(out, kw.pop("only", jobs), log=logs.append, gpus=None, **kw)
+    failures = r.run()
+    return out, jobs, logs, failures
+
+
+# ------------------------------------------------------------------------------------- specs
+
+
+def test_spec_defaults_and_validation(tmp_path):
+    spec = load_spec(write_spec(tmp_path, SPEC))
+    assert spec["metric"] == "adp_score" and spec["run_n_times"] == 1
+    assert spec["systems"]["velox"]["search"] == {"training.lr": ("factors", [1, 0.1, 10]),
+                                                  "training.node_hid_dim": ("factors", [0.5, 2])}
+    assert spec["systems"]["fixed"]["search"] == {} and spec["systems"]["fixed"]["model"] == "velox"
+    assert spec["systems"]["fixed"]["dataset_args"]["THEIA_E3"] == ["--training.lr=0.01"]
+
+    for bad in ("datasets: [A]\nsystems: {x: {foo: 1}}\n", "systems: {x: {}}\n",
+                "datasets: [A]\nsystems: {x: {}}\nrun_n_times: 0\n", "datasets: [A]\nsearch: {training.lr: []}\nsystems: [x]\n",
+                "datasets: [A\n"):
+        with pytest.raises(SpecError):
+            load_spec(write_spec(tmp_path, bad, "bad.yml"))
+
+
+def test_shipped_specs_load():
+    spec = load_spec("leaderboard")
+    assert len(spec["systems"]) == 18 and len(spec["datasets"]) == 9
+    assert spec["systems"]["argus"]["args"] == ["--batching.edge_features=edge_type"]
+    assert load_spec("example")["systems"]
+
+
+def test_unset_variable_is_an_error_only_for_the_selected_systems(tmp_path, monkeypatch):
+    monkeypatch.delenv("BENCH_TEST_WEIGHTS", raising=False)
+    f = write_spec(tmp_path, """
+        datasets: [CADETS_E3]
+        systems:
+          velox: {}
+          spider: {model: pretrained_velox, args: ["--featurization.pretrained.weights_path=${BENCH_TEST_WEIGHTS}"]}
+    """)
+    with pytest.raises(SpecError, match="BENCH_TEST_WEIGHTS"):
+        runner_mod.load_spec_and_jobs(f)
+    _, jobs = runner_mod.load_spec_and_jobs(f, systems=["velox"])
+    assert [j["id"] for j in jobs] == ["velox__CADETS_E3"]
+    monkeypatch.setenv("BENCH_TEST_WEIGHTS", "/w")
+    _, jobs = runner_mod.load_spec_and_jobs(f)
+    assert jobs[1]["extra"] == ["--featurization.pretrained.weights_path=/w"]
+
+
+# ------------------------------------------------------------------------------------- search
+
+
+def test_search_candidates_names_and_args():
+    search = {"training.lr": ("factors", [1, 0.1, 10]), "training.node_hid_dim": ("factors", [0.5, 2])}
+    follow = {"training.node_out_dim": "training.node_hid_dim"}
+    best = {"training.lr": 0.0001, "training.node_hid_dim": 128}
+    stage1 = stage_candidates(search, DEFAULTS, best, 0)
+    assert [c["training.lr"] for c in stage1] == [0.0001, 1e-05, 0.001]
+    stage2 = stage_candidates(search, DEFAULTS, {**best, "training.lr": 0.001}, 1)
+    assert [(c["training.lr"], c["training.node_hid_dim"]) for c in stage2] == [(0.001, 64), (0.001, 256)]
+    assert config_name(stage2[0], list(search)) == "lr0.001_h64"
+    # node_out_dim follows node_hid_dim when they are equal by default
+    assert config_args(stage2[0], DEFAULTS, follow) == [
+        "--training.lr=0.001", "--training.node_hid_dim=64", "--training.node_out_dim=64"]
+    assert "--training.node_out_dim=64" not in config_args(stage2[0], {**DEFAULTS, "training.node_out_dim": 3}, follow)
+    absolute = {"training.lr": ("values", [0.5])}
+    assert stage_candidates(absolute, DEFAULTS, {"training.lr": 0.0001}, 0) == [{"training.lr": 0.5}]
+
+
+def test_rank_key_ties_and_missing():
+    a = rank_key({"adp_score": 0.5, "discrimination": 0.1}, "adp_score", "discrimination", False)
+    b = rank_key({"adp_score": 0.5, "discrimination": 0.2}, "adp_score", "discrimination", False)
+    c = rank_key({"adp_score": 0.5, "discrimination": 0.2}, "adp_score", "discrimination", True)
+    nan = rank_key({"adp_score": float("nan")}, "adp_score", "discrimination", True)
+    assert nan < a < b < c
+
+
+# ------------------------------------------------------------------------------------- runner
+
+
+def test_run_search_bundle_resume_and_replan(fake):
+    spec_file = write_spec(fake, SPEC)
+    out, jobs, logs, failures = run(fake, spec_file)
+    assert not failures
+    s = json.load(open(os.path.join(out, "runs", "velox__CADETS_E3", "summary.json")))
+    # stage 1: 3 lrs; stage 2: 2 widths at the best lr
+    assert [c["name"] for c in s["configs"]] == ["lr0.0001_h128", "lr1e-05_h128", "lr0.001_h128",
+                                                 "lr0.001_h64", "lr0.001_h256"]
+    assert s["best"] == "lr0.001_h64" and s["default"] == "lr0.0001_h128"
+    assert s["configs"][3]["args"] == ["--training.lr=0.001", "--training.node_hid_dim=64",
+                                       "--training.node_out_dim=64"]
+    assert os.path.exists(os.path.join(out, "collected", "velox__CADETS_E3.json"))
+    fixed = json.load(open(os.path.join(out, "runs", "fixed__THEIA_E3", "summary.json")))
+    assert [c["name"] for c in fixed["configs"]] == ["default"]
+    assert fixed["configs"][0]["args"] == ["--training.lr=0.01"]
+
+    # Bundle of the best config: weights as --from_weights reads them, config, scores, figure, card
+    b = os.path.join(out, "best", "CADETS_E3", "velox")
+    for f in ("weights/state_dict.pkl", "config.yml", "distribution.svg", "metrics.json", "meta.json",
+              "command.txt", "README.md", "scores/edge_scores.parquet", "scores/node_scores.parquet"):
+        assert os.path.exists(os.path.join(b, f)), f
+    meta = json.load(open(os.path.join(b, "meta.json")))
+    assert meta["config"] == "lr0.001_h64" and meta["environment"]["commit"] == "abc1234"
+    assert meta["command"].startswith("pidsmaker velox CADETS_E3 --training.lr=0.001")
+    import pandas as pd
+
+    nodes = pd.read_parquet(os.path.join(b, "scores", "node_scores.parquet"))
+    assert nodes["attack"].tolist() == [-1, 0]
+    # Pruned artifacts: models and evaluation outputs kept, graphs deleted
+    art = os.path.join(out, "runs", "velox__CADETS_E3", "artifacts")
+    assert not os.path.exists(os.path.join(art, "construction"))
+    assert any("state_dict.pkl" in fs for _, _, fs in os.walk(os.path.join(art, "training")))
+
+    # Resume: nothing runs again
+    _, _, logs2, _ = run(fake, spec_file)
+    assert not any(" ok" in m for m in logs2)
+    # A changed plan (args of a system) runs its jobs again, and reuses nothing of the old args
+    spec2 = SPEC.replace("velox: {}", "velox: {args: [--training.num_epochs=3]}")
+    out, _, logs3, _ = run(fake, write_spec(fake, spec2))
+    ran = {m.split()[0] for m in logs3 if m.startswith("  ")}
+    assert ran == {"velox__CADETS_E3", "velox__THEIA_E3"}
+
+
+def test_failed_configs_and_shards(fake):
+    spec_file = write_spec(fake, SPEC.replace("velox: {}", "velox: {args: [--fail_on=THEIA_E3]}"))
+    spec, jobs = runner_mod.load_spec_and_jobs(spec_file)
+    assert [j["id"] for j in runner_mod.shard(jobs, "1/2")] == ["velox__CADETS_E3", "fixed__CADETS_E3"]
+    assert [j["id"] for j in runner_mod.shard(jobs, "2/2")] == ["velox__THEIA_E3", "fixed__THEIA_E3"]
+    with pytest.raises(ValueError):
+        runner_mod.shard(jobs, "3/2")
+    out, _, _, failures = run(fake, spec_file, only=runner_mod.shard(jobs, "2/2"))
+    s = json.load(open(os.path.join(out, "runs", "velox__THEIA_E3", "summary.json")))
+    assert s["best"] is None and all(c["returncode"] == 3 for c in s["configs"])
+    states = runner_mod.job_states(out)
+    assert states["velox__THEIA_E3"]["status"] == "done" and states["velox__CADETS_E3"]["status"] == "pending"
+
+
+def test_merge_shards(fake):
+    spec_file = write_spec(fake, SPEC)
+    spec, jobs = runner_mod.load_spec_and_jobs(spec_file)
+    outs = [run(fake, spec_file, out=f"m{i}", only=runner_mod.shard(jobs, f"{i}/2"))[0] for i in (1, 2)]
+    merged = str(fake / "merged")
+    assert runner_mod.merge(merged, outs, log=lambda m: None) == 4
+    states = runner_mod.job_states(merged)
+    assert all(st["status"] == "done" for st in states.values()) and len(states) == 4
+    assert os.path.exists(os.path.join(merged, "best", "THEIA_E3", "velox", "weights", "state_dict.pkl"))
+    assert not os.path.exists(os.path.join(merged, "runs", "velox__CADETS_E3", "artifacts"))
+    assert runner_mod.merge(merged, outs, log=lambda m: None) == 0  # already merged
+
+
+def test_run_n_times_ranks_by_mean(fake):
+    out, jobs, _, _ = run(fake, write_spec(fake, SPEC), run_n_times=3, systems=["velox"], datasets=["CADETS_E3"])
+    s = json.load(open(os.path.join(out, "runs", "velox__CADETS_E3", "summary.json")))
+    assert s["metric"] == "adp_score_mean" and s["n_runs"] == 3 and s["best"] == "lr0.001_h64"
+    b = os.path.join(out, "best", "CADETS_E3", "velox")
+    assert all(os.path.exists(os.path.join(b, "weights", f"run_{i}", "state_dict.pkl")) for i in (1, 2, 3))
+    meta = json.load(open(os.path.join(b, "meta.json")))
+    assert meta["score_std"] == 0.01 and "--experiment=run_n_times" in meta["command"]
+
+
+def test_leaderboard_of_a_benchmark(fake):
+    from pidsmaker.benchmark.leaderboard import build, ranking_table
+
+    out, _, _, _ = run(fake, write_spec(fake, SPEC), run_n_times=2)
+    data, problems = build(out, os.path.join(out, "leaderboard"), config_dir=os.path.join(out, "tuned"),
+                           log=lambda m: None)
+    e = data["entries"]["velox/CADETS_E3"]
+    assert e["status"] == "done" and e["best"] == "lr0.001_h64" and e["n_runs"] == 2
+    assert e["best_metrics"]["adp_score_std"] == 0.01
+    assert e["figure"] == "figures/velox/CADETS_E3.svg"
+    assert os.path.exists(os.path.join(out, "leaderboard", e["figure"]))
+    assert data["systems"][1]["name"] == "Fixed velox" and not data["systems"][1]["tuned"]
+    assert data["rank_metric"] == "adp_score"
+    tuned = open(os.path.join(out, "tuned", "cadets_e3", "tuned_velox.yml")).read()
+    assert "lr: 0.001" in tuned and "node_hid_dim: 64" in tuned
+    assert not [p for p in problems if p["kind"] == "tuned_mismatch"]
+    assert "Fixed velox" in ranking_table(data)
+    data, _ = build(out, os.path.join(out, "lb_auc"), rank_metric="auc", log=lambda m: None)
+    assert data["rank_metric"] == "auc" and "auc" in ranking_table(data)
+
+
+# ------------------------------------------------------------------------------------- outputs
+
+
+def test_score_distribution_svg():
+    from pidsmaker.detection.evaluation_methods.plot import score_distribution_svg
+
+    rng = np.random.default_rng(0)
+    scores = np.r_[rng.lognormal(0, 0.5, 5000), [8.0, 9.0, 4.0, np.nan]]
+    y = np.r_[np.zeros(5000), [1, 1, 1, 0]]
+    att = np.r_[-np.ones(5000), [0, 1, 1, -1]]
+    svg = score_distribution_svg(scores, y, att, threshold=5.0, unit="edge")
+    root = ET.fromstring(svg)  # well-formed
+    text = " ".join(t.text or "" for t in root.iter("{http://www.w3.org/2000/svg}text"))
+    assert "Attack 1" in text and "Attack 2" in text and "threshold" in text and "Edge anomaly score" in text
+    # More attacks than colors: one series for all of them
+    y4, att4 = np.r_[np.zeros(5000), [1, 1, 1, 1]], np.r_[-np.ones(5000), [0, 1, 2, 4]]
+    assert "Attack (all)" in score_distribution_svg(np.r_[scores[:-1], 7.0], y4, att4)
+    # No malicious item, constant scores
+    ET.fromstring(score_distribution_svg(np.ones(10), np.zeros(10), None))
+
+
+def test_metrics_file(tmp_path):
+    from types import SimpleNamespace
+
+    from pidsmaker.main import write_metrics_file
+
+    path = tmp_path / "m" / "metrics.json"
+    cfg = SimpleNamespace(_metrics_file=str(path))
+    write_metrics_file(cfg, {"adp_score": np.float32(0.5), "auc": float("nan"), "img": object(), "tps": "[1]"},
+                       n_runs=1)
+    assert json.load(open(path)) == {"adp_score": 0.5, "auc": None, "tps": "[1]", "n_runs": 1}
+    write_metrics_file(SimpleNamespace(_metrics_file=None), {"a": 1})  # no file: nothing
+
+
+def test_upload_index_and_dry_run(fake):
+    from pidsmaker.benchmark.upload import index_readme, upload
+
+    out, _, _, _ = run(fake, write_spec(fake, SPEC), systems=["velox"], datasets=["CADETS_E3"])
+    logs = []
+    assert upload(out, "user/bench", dry_run=True, log=logs.append) is None
+    readme = open(os.path.join(out, "best", "README.md")).read()
+    assert "CADETS_E3/velox" in readme and "abc1234" in readme
+    assert "user/bench" in index_readme([], "user/bench")
+    assert not os.path.exists(os.path.join(out, "hf.json"))

@@ -25,7 +25,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from build_leaderboard import RESULTS, env_versions  # noqa: E402
+from build_leaderboard import RESULTS, env_versions  # noqa: E402  (env_versions: pidsmaker.benchmark.leaderboard)
 
 
 def keep(job_id):

@@ -1,5 +1,6 @@
 // Leaderboard of docs/docs/guide/leaderboard.md, from the data files written by
-// scripts/leaderboard/build_leaderboard.py (docs/docs/assets/leaderboard/). Every
+// `pidsmaker benchmark leaderboard` (or scripts/leaderboard/build_leaderboard.py) into
+// docs/docs/assets/leaderboard/. Every
 // `.pm-ladder` element is filled once per page; with the instant navigation of the site, pages
 // are swapped without reloading this script, so it re-runs on each page (document$).
 (function () {
@@ -178,8 +179,25 @@
     default: { label: "Default config", metrics: (e) => e.default_metrics, title: "Default config of each system (no selection on test labels)" },
   };
 
+  // Metric that ranks the systems: the `rank_metric` of the data (adp_score by default), and the
+  // "Rank by" menu of the page. Ties are broken by discrimination (by adp_score when ranking by
+  // discrimination).
+  let RANK = "adp_score";
+  const TIEBREAK = () => (RANK === "discrimination" ? "adp_score" : "discrimination");
+  const METRIC_LABELS = {
+    adp_score: "adp_score", discrimination: "discrimination", auc: "AUC", ap: "AP", mcc: "MCC",
+    precision: "precision", recall: "recall", percent_detected_attacks: "attacks detected",
+  };
+  const mlabel = (m) => METRIC_LABELS[m] || m;
+  // Systems that are not tuned: Velox + SPIDER runs with the hyperparameters of its paper, the
+  // others (e.g. `search: none` in a spec) with one config
+  const isSpider = (id) => id === "velox_spider";
+  const untunedWhat = (id) => (isSpider(id) ? "Hyperparameters of the SPIDER paper" : "One config per dataset, not searched");
+  const untunedShort = (id) => (isSpider(id) ? "SPIDER paper" : "one config");
+  const fstd = (v) => (isNum(v) ? `±${v.toFixed(3)}` : null);
+
   const metricsOf = (e, mode) => (e && e.status === "done" ? MODES[mode].metrics(e) || null : null);
-  const scoreOf = (e, mode) => { const m = metricsOf(e, mode); return m && isNum(m.adp_score) ? m.adp_score : null; };
+  const scoreOf = (e, mode) => { const m = metricsOf(e, mode); return m && isNum(m[RANK]) ? m[RANK] : null; };
 
   // Ladder of one dataset: systems with a score, by adp_score, ties broken by discrimination
   // (as the selection of the sweeps); equal on both, they share the rank. Then the systems
@@ -191,7 +209,7 @@
       const e = r.cells[d];
       const v = scoreOf(e, mode);
       if (isNum(v)) {
-        const disc = metricsOf(e, mode).discrimination;
+        const disc = metricsOf(e, mode)[TIEBREAK()];
         scored.push({ row: r, e, v, disc: isNum(disc) ? disc : -Infinity });
       } else {
         const status = e ? (e.status === "done" ? "no_score" : e.status) : "none";
@@ -290,6 +308,8 @@
   function render(root, model) {
     const state = { mode: "tuned", family: "all", ds: MEAN };
     const meta = model.data.meta;
+    RANK = model.data.rank_metric || "adp_score";
+    const selectMetric = (model.data.search && model.data.search.metric) || "adp_score";
     const N = model.datasets.length;
     root.replaceChildren();
 
@@ -308,6 +328,7 @@
       metaItem("graph", "PyG", meta.pyg || "–"),
       metaItem("chip", "GPU", meta.gpu || "–"),
       metaItem("calendar", "Results", meta.last_result || meta.generated || "–"),
+      meta.weights_repo ? metaItem("tag", "Weights", meta.weights_repo.repo, meta.weights_repo.url) : null,
       h("div", { class: "pm-lb-meta__progress", "data-tip": `Sweeps\n${model.finished} of ${model.total} finished\n${model.running} running` },
         h("span", { class: "pm-lb-meta__label", text: "Sweeps" }),
         h("span", { class: "pm-lb-meta__value", text: `${model.finished}/${model.total}` }),
@@ -318,7 +339,7 @@
     const nDone = (d) => model.rows.filter((r) => r.cells[d] && r.cells[d].status === "done").length;
     tabs.appendChild(h("button", {
       type: "button", role: "tab", class: "pm-lb-dstab pm-lb-dstab--mean", "data-ds": MEAN,
-      "aria-selected": "true", title: `Mean adp_score over the ${N} datasets`, onclick: () => selectDs(MEAN),
+      "aria-selected": "true", title: `Mean over the ${N} datasets`, onclick: () => selectDs(MEAN),
     }, h("span", { class: "pm-lb-dslabel" }, h("span", { text: "All datasets" }), h("small", { text: "mean" }))));
     tabs.appendChild(h("span", { class: "pm-lb-dstabs__sep", "aria-hidden": "true" }));
     for (const d of model.datasets) {
@@ -341,9 +362,17 @@
         },
       }, label)));
     const families = new Set(model.rows.map((r) => r.family));
+    const metrics = model.data.metrics || ["adp_score", "discrimination", "auc", "ap", "mcc", "precision", "recall", "percent_detected_attacks"];
+    const metricSelect = h("select", { class: "pm-lb-metric__select", "aria-label": "Metric that ranks the systems",
+      onchange: (ev) => { RANK = ev.target.value; draw(); } },
+    metrics.map((m) => h("option", { value: m, text: mlabel(m) })));
+    metricSelect.value = RANK;
     root.appendChild(h("div", { class: "pm-lb-controls" },
       seg("Scores", Object.entries(MODES).map(([k, m]) => [k, m.label, m.title]), () => state.mode, (v) => (state.mode = v)),
-      families.size > 1 ? seg("Family", [["all", "All"], ["prov", "Provenance"], ["net", "Network"]], () => state.family, (v) => (state.family = v)) : null));
+      families.size > 1 ? seg("Family", [["all", "All"], ["prov", "Provenance"], ["net", "Network"]], () => state.family, (v) => (state.family = v)) : null,
+      h("label", { class: "pm-lb-metric", "data-tip": `Metric that ranks the systems
+The best config of each sweep is the one with the highest ${mlabel(selectMetric)}` },
+        h("span", { text: "Rank by" }), metricSelect)));
 
     const board = h("div", { class: "pm-lb-board" });
     const caption = h("p", { class: "pm-lb-caption" });
@@ -364,12 +393,13 @@
     const sysCell = (r, extra) => h("span", { class: "pm-lb-lrow__sys" },
       h("span", { class: `pm-lb-fam pm-lb-fam--${r.family}`, title: r.family === "net" ? "Network IDS" : "Provenance IDS" }),
       h("span", { class: "pm-lb-sys__name", text: r.name }),
-      r.tuned ? null : h("span", { class: "pm-lb-badge", "data-tip": "Not tuned\nHyperparameters of the SPIDER paper", text: "untuned" }),
+      r.tuned ? null : h("span", { class: "pm-lb-badge", "data-tip": `Not tuned\n${untunedWhat(r.id)}`, text: "untuned" }),
       extra);
 
-    const scoreCell = (v, decimals) => h("span", { class: "pm-lb-lrow__score" },
+    const scoreCell = (v, std) => h("span", { class: "pm-lb-lrow__score" },
       h("span", { class: "pm-lb-bar" }, h("span", { style: { width: `${Math.max(0.5, Math.min(1, v) * 100)}%` } })),
-      h("strong", { class: "pm-lb-lrow__v", text: f3(v) }));
+      h("strong", { class: "pm-lb-lrow__v", text: f3(v) }),
+      fstd(std) ? h("small", { class: "pm-lb-lrow__std", "data-tip": "Standard deviation over the runs (seeds)", text: fstd(std) }) : null);
 
     const rowAttrs = (label, open, cls) => ({
       class: `pm-lb-lrow ${cls || ""}`, tabindex: "0", role: "button", "aria-label": `${label}. Open details`,
@@ -389,7 +419,7 @@
       return [
         chip("lr", e.hp.lr), width,
         e.hp.num_epochs && String(e.hp.num_epochs.default) !== String(e.hp.num_epochs.tuned) ? chip("epochs", e.hp.num_epochs) : null,
-        !e.tuned ? h("span", { class: "pm-lb-keptchip", "data-tip": "Not tuned\nHyperparameters of the SPIDER paper", text: "SPIDER paper" })
+        !e.tuned ? h("span", { class: "pm-lb-keptchip", "data-tip": `Not tuned\n${untunedWhat(e.system)}`, text: untunedShort(e.system) })
           : e.default_kept ? h("span", { class: "pm-lb-keptchip", "data-tip": "Default kept\nNo config of the sweep beat the default", text: "default kept" }) : null,
       ];
     }
@@ -398,17 +428,17 @@
     function ladderRow(x, mode) {
       const r = x.row, e = x.e, m = metricsOf(e, mode);
       const open = () => openDetail(root, model, r, state.ds);
-      const gain = mode === "tuned" && e.tuned && isNum(e.gain)
+      const gain = mode === "tuned" && e.tuned && isNum(e.gain) && RANK === selectMetric
         ? h("span", { class: `pm-lb-gain${e.gain > 0 ? " is-up" : ""}`, "data-tip": `Gain from tuning\ndefault config ${f3(e.default_metrics && e.default_metrics.adp_score)} → ${f3(e.best_metrics.adp_score)}`, text: signed(e.gain) })
         : h("span", { class: "pm-lb-gain is-none", text: "" });
-      return h("li", rowAttrs(`Rank ${x.rank}: ${r.name}, adp_score ${f3(x.v)}`, open, x.rank <= 3 ? `is-top is-top-${x.rank}` : ""),
+      return h("li", rowAttrs(`Rank ${x.rank}: ${r.name}, ${mlabel(RANK)} ${f3(x.v)}`, open, x.rank <= 3 ? `is-top is-top-${x.rank}` : ""),
         rankCell(x.rank, x.rank <= 3),
-        sysCell(r, x.tied ? h("span", { class: "pm-lb-tie", "data-tip": "Tie on adp_score\nBroken by discrimination", text: "tie" }) : null),
-        scoreCell(x.v),
+        sysCell(r, x.tied ? h("span", { class: "pm-lb-tie", "data-tip": `Tie on ${mlabel(RANK)}\nBroken by ${mlabel(TIEBREAK())}`, text: "tie" }) : null),
+        scoreCell(x.v, m[`${RANK}_std`]),
         h("span", { class: "pm-lb-lrow__gain" }, gain),
         h("span", { class: "pm-lb-lrow__sub" },
           h("span", { class: "pm-lb-lrow__hp" }, mode === "tuned" ? hpInline(e)
-            : h("span", { class: "pm-lb-hint-inline", text: e.tuned ? `default config (${e.default})` : "SPIDER paper hyperparameters" })),
+            : h("span", { class: "pm-lb-hint-inline", text: e.tuned ? `default config (${e.default})` : (isSpider(e.system) ? "SPIDER paper hyperparameters" : "one config, not searched") })),
           h("span", { class: "pm-lb-lrow__metrics" },
             h("span", { "data-tip": "Discrimination\nTie-break of the ranking" }, h("small", { text: "discr." }), f3(m.discrimination)),
             h("span", {}, h("small", { text: "AUC" }), f3(m.auc)),
@@ -434,11 +464,11 @@
         }
         return h("span", {
           class: `pm-lb-strip__cell pm-lb-heat--score${v > 0.55 ? " is-hi" : ""}`, style: { "--t": Math.max(0, Math.min(1, v)).toFixed(3) },
-          "data-tip": `${r.name} · ${d}\nadp_score ${f3(v)}${rk ? `\nrank ${rk.rank} of ${rk.of} on ${d}` : ""}\nClick for the ladder of ${d}`,
+          "data-tip": `${r.name} · ${d}\n${mlabel(RANK)} ${f3(v)}${rk ? `\nrank ${rk.rank} of ${rk.of} on ${d}` : ""}\nClick for the ladder of ${d}`,
           onclick: (ev) => { ev.stopPropagation(); selectDs(d); },
         }, h("span", { text: f2(v) }), rk && rk.rank <= 3 && rk.of > 1 ? h("i", { class: `pm-lb-dot pm-lb-dot--${rk.rank}` }) : null);
       }));
-      return h("li", rowAttrs(`${x.complete ? "Rank" : "Provisional rank"} ${x.rank}: ${r.name}, mean adp_score ${f3(x.v)} over ${x.count} of ${N} datasets`, open,
+      return h("li", rowAttrs(`${x.complete ? "Rank" : "Provisional rank"} ${x.rank}: ${r.name}, mean ${mlabel(RANK)} ${f3(x.v)} over ${x.count} of ${N} datasets`, open,
         `pm-lb-lrow--mean${medal ? ` is-top is-top-${x.rank}` : ""}${x.complete ? "" : " is-partial"}`),
         rankCell(x.rank, medal, !x.complete, x.complete ? null : `Provisional\n${x.count} of ${N} datasets`),
         sysCell(r),
@@ -471,7 +501,7 @@
       const all = complete.concat(partial);
       board.appendChild(h("div", { class: "pm-lb-board__head" },
         h("h3", { text: "All datasets" }),
-        h("span", { class: "pm-lb-hint", text: `mean adp_score over the ${N} datasets · ${MODES[mode].title.toLowerCase()}` })));
+        h("span", { class: "pm-lb-hint", text: `mean ${mlabel(RANK)} over the ${N} datasets · ${MODES[mode].title.toLowerCase()}` })));
       const list = h("ol", { class: "pm-lb-ladder pm-lb-ladder--mean" });
       if (all.length) {
         list.appendChild(h("li", { class: "pm-lb-lrow pm-lb-lrow--mean pm-lb-lrow--head", "aria-hidden": "true" },
@@ -481,7 +511,7 @@
       } else list.appendChild(h("li", { class: "pm-lb-empty", text: "No finished sweep yet." }));
       const divider = (strong, text) => h("li", { class: "pm-lb-ldivider" }, h("strong", { text: strong }), h("span", { text }));
       if (complete.length) {
-        if (partial.length) list.appendChild(divider(`All ${N} datasets`, "ranked by their mean adp_score"));
+        if (partial.length) list.appendChild(divider(`All ${N} datasets`, `ranked by their mean ${mlabel(RANK)}`));
         complete.forEach((x) => list.appendChild(meanRow(x, mode, ranks)));
       }
       if (partial.length) {
@@ -493,10 +523,10 @@
       const box = restBox(rest, "No results yet");
       if (box) board.appendChild(box);
       caption.replaceChildren(
-        h("span", { text: `Mean of the ${mode === "tuned" ? "best-config" : "default-config"} adp_score over the ${N} datasets. Systems with all ${N} come first; the others follow by their mean so far, with their coverage. Each cell is the adp_score on one dataset: click it for that dataset's ladder, or click a system for its details. ` }),
+        h("span", { text: `Mean of the ${mode === "tuned" ? "best-config" : "default-config"} ${mlabel(RANK)} over the ${N} datasets${RANK !== selectMetric && mode === "tuned" ? ` (the best config of each sweep is the one with the highest ${mlabel(selectMetric)})` : ""}. Systems with all ${N} come first; the others follow by their mean so far, with their coverage. Each cell is the ${mlabel(RANK)} on one dataset: click it for that dataset's ladder, or click a system for its details. ` }),
         h("span", { class: "pm-lb-key" },
           h("span", {}, h("i", { class: "pm-lb-dot pm-lb-dot--1" }), h("i", { class: "pm-lb-dot pm-lb-dot--2" }), h("i", { class: "pm-lb-dot pm-lb-dot--3" }), " top 3 on the dataset"),
-          h("span", {}, h("i", { class: "pm-lb-legend__ramp pm-lb-legend__ramp--score" }), " adp_score 0 → 1"),
+          h("span", {}, h("i", { class: "pm-lb-legend__ramp pm-lb-legend__ramp--score" }), ` ${mlabel(RANK)} 0 → 1`),
           h("span", {}, h("i", { class: "pm-lb-strip__cell is-pending pm-lb-key__cell" }), " no result yet")));
     }
 
@@ -511,7 +541,7 @@
       board.appendChild(list);
       const box = restBox(rest, "Not ranked on this dataset");
       if (box) board.appendChild(box);
-      caption.replaceChildren(h("span", { text: `Ranked by ${mode === "tuned" ? "the adp_score of the best config of each sweep" : "the adp_score of the default config"}; ties broken by discrimination. Click a system for its tuned hyperparameters, metrics, config and command.` }));
+      caption.replaceChildren(h("span", { text: `Ranked by ${mode === "tuned" ? `the ${mlabel(RANK)} of the best config of each sweep${RANK !== selectMetric ? ` (selected by ${mlabel(selectMetric)})` : ""}` : `the ${mlabel(RANK)} of the default config`}; ties broken by ${mlabel(TIEBREAK())}. Click a system for its tuned hyperparameters, metrics, config, command${model.data.meta.weights_repo ? ", weights" : ""} and score distribution.` }));
     }
 
     function draw() {
@@ -617,9 +647,11 @@
       hpBody.appendChild(tr);
     }
 
+    const search = model.data.search || {};
     const hpNote = row.tuned
-      ? "Search: lr ×0.1, ×1 and ×10 of the default, then node_hid_dim ×0.5 and ×2 at the best lr (node_out_dim follows when it equals node_hid_dim by default). Struck-through values are the defaults; “default kept” marks the datasets where no config beat the default."
-      : "Not tuned: one run per dataset with the hyperparameters of the SPIDER paper. The arrows compare them with the defaults of config/pretrained/pretrained_velox.yml.";
+      ? `Search: ${search.description || "lr ×0.1, ×1 and ×10 of the default, then node_hid_dim ×0.5 and ×2 at the best lr"} (node_out_dim follows when it equals node_hid_dim by default)${search.metric && search.metric !== "adp_score" ? `, best by ${mlabel(search.metric)}` : ""}${search.n_runs > 1 ? `, each config run ${search.n_runs} times (mean ± std)` : ""}. Struck-through values are the defaults; “default kept” marks the datasets where no config beat the default.`
+      : isSpider(row.id) ? "Not tuned: one run per dataset with the hyperparameters of the SPIDER paper. The arrows compare them with the defaults of config/pretrained/pretrained_velox.yml."
+        : "Not tuned: one config per dataset, with the args of the benchmark.";
 
     // Per-dataset panel
     const tabs = h("div", { class: "pm-lb-tabs", role: "tablist", "aria-label": "Dataset" },
@@ -644,7 +676,8 @@
         h("span", { class: "pm-lb-tile__v", text: fmt(b[key]) }),
         e.tuned && !e.default_kept ? h("span", { class: "pm-lb-tile__d", text: `default ${fmt(df[key])}` }) : h("span", { class: "pm-lb-tile__d", text: opts.note || " " }));
       const tiles = h("div", { class: "pm-lb-tiles" },
-        tile("adp_score", "adp_score", f3, { big: true }),
+        tile("adp_score", "adp_score", (v) => (fstd(b.adp_score_std) ? `${f3(v)} ${fstd(b.adp_score_std)}` : f3(v)),
+          { big: true, note: e.n_runs > 1 ? `mean of ${e.n_runs} runs` : undefined }),
         tile("Discrimination", "discrimination", f3),
         tile("AUC", "auc", f3),
         tile("AP", "ap", f3),
@@ -674,7 +707,7 @@
             h("td", { class: "pm-lb-num", text: fmtMin(c.wall_min) }));
         })));
 
-      const spider = !row.tuned;
+      const spider = !row.tuned && isSpider(row.id);
       const repro = h("div", { class: "pm-lb-repro" },
         h("h4", { text: "Reproduce" }),
         h("p", { class: "pm-lb-hint", html: spider
@@ -682,7 +715,28 @@
           : "<code>--tuned</code> loads <code>config/tuned_baselines/" + current.toLowerCase() + "/tuned_" + e.model + ".yml</code>, which holds the hyperparameters below." }),
         codeBlock(e.cmd),
         h("p", { class: "pm-lb-hint", text: "Same run, with the overrides spelled out:" }),
-        codeBlock(e.cmd_explicit, { wrap: true }));
+        codeBlock(e.cmd_explicit, { wrap: true }),
+        e.weights ? h("p", { class: "pm-lb-hint" }, "The weights, resolved config, command, scores and versions of this run are on ",
+          h("a", { href: e.weights, target: "_blank", rel: "noopener", text: "Hugging Face" }), ".") : null);
+
+      // Score distribution of the best config (SVG written by the evaluation), inlined so that it
+      // follows the theme of the page
+      let figBox = null;
+      if (e.figure) {
+        const holder = h("div", { class: "pm-lb-figure__svg" }, h("div", { class: "pm-lb-skeleton" }, h("span"), h("span")));
+        figBox = h("div", { class: "pm-lb-figure" },
+          h("h4", { text: "Score distribution of the best config" }),
+          h("p", { class: "pm-lb-hint", text: `Anomaly scores of the test ${e.dataset} items at the best epoch, min-max normalized, on a log scale: benign in gray, each attack in color, with a tick under the axis per malicious item. The dashed line is the detection threshold.` }),
+          holder);
+        fetch(new URL(e.figure, BASE)).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then((text) => {
+          if (current !== e.dataset) return;
+          const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+          if (svg.nodeName.toLowerCase() !== "svg") throw new Error("not an SVG");
+          svg.removeAttribute("width");
+          svg.removeAttribute("height");
+          holder.replaceChildren(document.importNode(svg, true));
+        }).catch(() => holder.replaceChildren(h("p", { class: "pm-lb-hint", text: "The figure could not be loaded." })));
+      }
 
       const cfgBox = h("div", { class: "pm-lb-yaml" });
       const tunedBox = h("div", { class: "pm-lb-yaml" });
@@ -704,9 +758,10 @@
       panel.replaceChildren(...[
         h("div", { class: "pm-lb-panel__head" },
           h("h3", { text: current }),
-          h("span", { class: "pm-lb-hint", text: `${e.tuned ? (e.default_kept ? "Default config kept" : `Best config ${e.best}`) : "SPIDER paper hyperparameters"} · ${e.machine || ""}`.replace(/ · $/, "") })),
+          h("span", { class: "pm-lb-hint", text: `${e.tuned ? (e.default_kept ? "Default config kept" : `Best config ${e.best}`) : (isSpider(row.id) ? "SPIDER paper hyperparameters" : "One config")} · ${e.machine || ""}`.replace(/ · $/, "") })),
         tiles,
         e.tuned ? h("p", { class: "pm-lb-hint", text: "Wall time of one config: the first config of a sweep also builds the graphs and features, which the next ones reuse." }) : null,
+        figBox,
         repro,
         h("h4", { text: e.tuned ? `Configs tried (${e.configs.length})` : "Run" }),
         h("div", { class: "pm-lb-scroll pm-lb-scroll--inner" }, cfgTable),
@@ -716,7 +771,7 @@
 
     dlg.append(head, h("div", { class: "pm-lb-dlg__body" },
       h("section", { class: "pm-lb-hpbox" },
-        h("h3", { text: row.tuned ? "Tuned hyperparameters" : "Hyperparameters (SPIDER paper)" }),
+        h("h3", { text: row.tuned ? "Tuned hyperparameters" : isSpider(row.id) ? "Hyperparameters (SPIDER paper)" : "Hyperparameters" }),
         h("div", { class: "pm-lb-scroll pm-lb-scroll--inner" }, hpTable),
         h("p", { class: "pm-lb-hint", text: hpNote })),
       dsDone.length ? h("section", { class: "pm-lb-dsbox" }, tabs, panel) : null));

@@ -1,0 +1,60 @@
+# The benchmark of the leaderboard of the docs (docs/docs/guide/leaderboard.md): every system of
+# PIDSMaker on the nine datasets, each tuned with a coordinate search over its learning rate and
+# width, the best config of each sweep being the one with the highest adp_score.
+#
+#   pidsmaker benchmark run leaderboard --out bench/ --parallel 4
+#
+# Velox + SPIDER needs the SPIDER weights (docs: Pretrained encoders): set
+# PIDSMAKER_SPIDER_WEIGHTS to their folder, or leave it out with --systems.
+name: leaderboard
+description: The leaderboard of the docs (18 systems, 9 datasets).
+
+datasets: [CADETS_E3, THEIA_E3, CLEARSCOPE_E3, CLEARSCOPE_E5, THEIA_E5, optc_h051, optc_h201, optc_h501, ATLASV2_EDR]
+
+search:
+  training.lr: [1, 0.1, 10]           # x the default lr of the system
+  training.node_hid_dim: [0.5, 2]     # x the default width, at the best lr
+follow:
+  training.node_out_dim: training.node_hid_dim   # when equal by default
+metric: adp_score
+tiebreak: discrimination
+run_n_times: 1
+
+systems:
+  velox: {}
+  threatrace: {}
+  anomal_e:
+    args: [--batching.edge_features=edge_type]   # network IDSs on provenance datasets
+  magic: {}
+  egraphsage:
+    args: [--batching.edge_features=edge_type]
+  argus:
+    args: [--batching.edge_features=edge_type]
+  rcaid: {}
+  nodlink: {}
+  euler: {}
+  flash: {}
+  shadewatcher: {}
+  orthrus: {}
+  kairos: {}
+  ocrapt: {}
+  lares:
+    args: [--batching.edge_features=edge_type]
+  prographer:
+    args: [--evaluation.used_method=node_evaluation]  # per node, to be ranked on adp_score
+  jbeil: {}
+  velox_spider:
+    model: pretrained_velox
+    name: Velox + SPIDER
+    search: none          # the hyperparameters of the SPIDER paper
+    args: ["--featurization.pretrained.weights_path=${PIDSMAKER_SPIDER_WEIGHTS}"]
+    dataset_args:
+      CADETS_E3: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64, --training.num_epochs=22]
+      THEIA_E3: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
+      CLEARSCOPE_E3: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
+      CLEARSCOPE_E5: [--training.lr=0.0001, --training.node_hid_dim=128, --training.node_out_dim=128]
+      THEIA_E5: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
+      optc_h051: [--training.lr=0.0001, --training.node_hid_dim=256, --training.node_out_dim=256]
+      optc_h201: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
+      optc_h501: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]
+      ATLASV2_EDR: [--training.lr=0.0001, --training.node_hid_dim=64, --training.node_out_dim=64]

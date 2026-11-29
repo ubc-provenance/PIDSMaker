@@ -30,6 +30,7 @@ nav = [
     { "Systems" = "guide/systems.md" },
     { "Benchmark" = "guide/benchmark.md" },
     { "Leaderboard" = "guide/leaderboard.md" },
+    { "Run a benchmark" = "guide/run-benchmark.md" },
     { "Datasets" = "guide/datasets.md" },
     { "Evaluation & labeling" = "guide/evaluation.md" },
     { "Tutorial: a new system" = "guide/tutorial.md" },

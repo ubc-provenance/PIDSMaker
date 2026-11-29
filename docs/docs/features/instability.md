@@ -75,6 +75,8 @@ For example, if measuring precision score across 5 runs:
 
 The metrics of the runs with the lowest and highest ADP are also logged with the `_min` and `_max` suffixes, the best run is logged under the plain metric names, and all runs are saved in `uncertainty_exp/method_to_metrics.pkl` in the evaluation folder.
 
+With `--metrics_file=<path>`, all of them (and the metrics of each run) are also written to a JSON file. To compare systems by their mean and std over seeds, [`pidsmaker benchmark run ... --run_n_times N`](../guide/run-benchmark.md#mean-and-std-over-seeds) runs this experiment for every config of a benchmark and ranks them by `adp_score_mean`.
+
 ### Other experiments
 
 `config/experiments/uncertainty/` provides other ways to perturb runs. Each key under `experiment.uncertainty` is a method, run one after the other:

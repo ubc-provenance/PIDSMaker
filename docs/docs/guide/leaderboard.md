@@ -56,6 +56,8 @@ The `pidsmaker` command sets `PYTHONHASHSEED=0` and `CUBLAS_WORKSPACE_CONFIG=:40
 pidsmaker pretrained_velox THEIA_E3 --tuned --featurization.pretrained.weights_path=$PWD/weights/spider
 ```
 
+To replay the whole benchmark, a system or a dataset of it, with several seeds, or to run your own, see [Run a benchmark](run-benchmark.md): `pidsmaker benchmark run leaderboard` runs these sweeps.
+
 The page and the tuned configs are generated from the results of the sweeps, which are in the repo (`scripts/leaderboard/results/`: the summary of every job, with the metrics of each config):
 
 ```shell
