@@ -277,10 +277,11 @@ def main(cfg):
             model.load_state_dict(best_model)
             model.to_device(device)
 
-        # Per-epoch checkpoints are only needed by the visualizer's epoch selector.
-        # Opt-in via `--save_for_viz`; otherwise skip — the pipeline evaluates from
-        # the in-memory best model and never reloads these from disk.
-        if cfg._save_for_viz:
+        # Per-epoch checkpoints, for the visualizer's epoch selector (`--save_for_viz`) or to
+        # keep the weights (`--save_weights`, with `--keep_best_epoch_only` only those of the
+        # best epoch are kept); otherwise skipped: the pipeline evaluates from the in-memory
+        # model and never reloads them from disk.
+        if cfg._save_for_viz or getattr(cfg, "_save_weights", False):
             gnn_models_dir = cfg.training._trained_models_dir
             model_path = os.path.join(gnn_models_dir, f"model_epoch_{epoch}")
             save_model(model, model_path)

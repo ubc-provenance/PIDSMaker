@@ -21,6 +21,7 @@ from pidsmaker.detection.evaluation_methods.evaluation_utils import (
     REPORT_KEY,
     classifier_evaluation,
     compute_discrimination_score,
+    save_score_distribution,
     compute_discrimination_tp,
     compute_kmeans_labels,
     compute_tp_per_attack_thr,
@@ -387,6 +388,10 @@ def main(
         plot_scores_distribution(pred_scores, y_truth, nodes, node2attacks, distrib_img_file,
                                  node_to_type=node_to_type)
     
+    save_score_distribution(
+        os.path.join(out_dir, f"distribution_{model_epoch_dir}.svg"),
+        pred_scores, y_truth, nodes, node2attacks, thr, "node",
+    )
     stats = classifier_evaluation(y_truth, y_preds, pred_scores)
 
     fp_in_malicious_tw_ratio = analyze_false_positives(

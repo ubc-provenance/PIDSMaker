@@ -759,6 +759,28 @@ def attack_hits(nodes, node2attacks):
     return np.array(positions, dtype=np.int64), attacks
 
 
+def attack_ids(nodes, node2attacks, n):
+    """Attack of each item of `nodes` (the lowest when it is in several), -1 when in none."""
+    ids = np.full(n, -1, dtype=np.int64)
+    positions, attacks = attack_hits(nodes, node2attacks)
+    for i, atts in zip(positions.tolist(), attacks):
+        ids[i] = min(atts)
+    return ids
+
+
+def save_score_distribution(out_file, scores, y_truth, nodes, node2attacks, threshold, unit):
+    """Writes the SVG of the distribution of the scores (see plot.score_distribution_svg). Never
+    fails the evaluation."""
+    from pidsmaker.detection.evaluation_methods.plot import write_score_distribution_svg
+    from pidsmaker.utils.utils import log
+
+    try:
+        ids = attack_ids(nodes, node2attacks, len(scores))
+        write_score_distribution_svg(out_file, scores, y_truth, ids, threshold=threshold, unit=unit)
+    except Exception as e:  # noqa: BLE001
+        log(f"Warning: could not plot the score distribution: {e!r}")
+
+
 def take_items(nodes, idx):
     """Items of `nodes` at the positions `idx` (`nodes.take(idx)` for lazy sequences)."""
     if hasattr(nodes, "take"):
