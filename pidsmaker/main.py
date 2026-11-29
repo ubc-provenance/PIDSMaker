@@ -305,6 +305,13 @@ def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
 
         return {"time": time.time() - start, "return": return_value, "ran": ran}
 
+    def iteration_cfg(cfg, method, iteration):
+        """The config a run actually used: with deep_ensemble, `run_task` runs each iteration
+        with its own copy (seeds and task paths), so its outputs are in other folders."""
+        if method == "deep_ensemble":
+            return prepare_for_deep_ensemble(copy.deepcopy(cfg), iteration)[1]
+        return cfg
+
     def run_pipeline(cfg, method=None, iteration=None):
         """Execute complete pipeline: all 8 tasks from construction to triage.
 
@@ -338,7 +345,8 @@ def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
             )
 
         if getattr(cfg, "_keep_best_epoch_only", False):
-            prune_non_best_epochs(cfg, metrics)
+            # The epochs of this run, in its own task folders (with deep_ensemble, its seed)
+            prune_non_best_epochs(iteration_cfg(cfg, method, iteration), metrics)
         return metrics, times
 
     def run_pipeline_with_experiments(cfg):
@@ -414,10 +422,7 @@ def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
                         )
                         metrics, times = run_pipeline(cfg, method=method, iteration=i)
                         method_to_metrics[method].append({**metrics, **times})
-                        # The run used its own copy of the config (seed, task paths), as `run_task`
-                        run_cfg = (prepare_for_deep_ensemble(copy.deepcopy(cfg), i)[1]
-                                   if method == "deep_ensemble" else cfg)
-                        paths.append(run_paths(run_cfg))
+                        paths.append(run_paths(iteration_cfg(cfg, method, i)))
 
                         # We force restart in some methods so we avoid forced restart for other methods
                         cfg._force_restart = ""
