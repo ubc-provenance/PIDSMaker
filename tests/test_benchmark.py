@@ -472,3 +472,21 @@ def test_prune_artifacts_with_links(tmp_path):
     assert (models / "model.pkl").exists() and not (art / "construction").exists()
     assert not os.path.lexists(tr / "nx") and not os.path.lexists(tr / "old")
     assert not (art / "transformation").exists()
+
+
+@pytest.mark.parametrize("restart_from, featurization_changes", [("featurization", True), ("training", False)])
+def test_run_n_times_seeds(tmp_path, restart_from, featurization_changes):
+    """Run i of `increasing_seed` adds i to the seeds of the restart task and of the tasks after it,
+    so that the training seed changes even when the features do not depend on their seed."""
+    from pidsmaker.config import get_runtime_required_args, get_yml_cfg
+    from pidsmaker.experiments.uncertainty import prepare_for_deep_ensemble
+
+    args, _ = get_runtime_required_args(return_unknown_args=True, args=[
+        "lares", "CADETS_E3", "--artifact_dir", str(tmp_path), "--experiment=run_n_times",
+        f"--experiment.uncertainty.deep_ensemble.restart_from={restart_from}"])
+    cfg = get_yml_cfg(args)
+    f0, t0 = cfg.featurization.seed or 0, cfg.training.seed or 0
+    _, run2 = prepare_for_deep_ensemble(cfg, 2)
+    assert run2.training.seed == t0 + 2
+    assert run2.featurization.seed == (f0 + 2 if featurization_changes else cfg.featurization.seed)
+    assert (cfg.featurization.seed or 0, cfg.training.seed or 0) == (f0, t0)  # the original is unchanged

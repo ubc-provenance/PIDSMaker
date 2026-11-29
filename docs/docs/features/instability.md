@@ -48,7 +48,7 @@ experiment:
 
 | Parameter | Description |
 |-----------|-------------|
-| `method` | `increasing_seed`: run *i* uses the seed + *i* of the `restart_from` task, which must be `featurization` or `training`. `same_seed`: every run uses the same seed, so the variance only comes from non-deterministic operations. |
+| `method` | `increasing_seed`: run *i* adds *i* to the seeds of the `restart_from` task and of the tasks after it: with `featurization`, the seeds of the featurization and of the training; with `training`, the seed of the training. `same_seed`: every run uses the same seed, so the variance only comes from non-deterministic operations. |
 | `iterations` | Number of times to run the pipeline (default: 5) |
 | `restart_from` | The pipeline stage to restart from for each iteration. Earlier stages (e.g., `construction`) are computed once and reused. |
 
