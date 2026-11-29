@@ -37,7 +37,7 @@ The other tabs rank the systems on one dataset: by the `adp_score` of their best
 
 - The network systems (Argus, LARES, E-GraphSAGE and Anomal-E) run on these provenance datasets with `--batching.edge_features=edge_type`, as in the [Benchmark](benchmark.md) (see [Running across families](systems.md#running-across-families)). This argument is in their tuned configs.
 - LARES is evaluated per edge (`edge_evaluation`, `best_adp`), not with the two-stage evaluation of its paper, which produces no `adp_score`.
-- ProGrapher is not ranked: its evaluation produces no `adp_score`.
+- ProGrapher is evaluated per node (`--evaluation.used_method=node_evaluation`), not with the time-window evaluation of its paper, which produces no `adp_score`: a node is scored by its key-indicator score in its snapshots. This argument is in its tuned configs.
 - **Velox + SPIDER** is Velox with node features from the frozen pretrained [SPIDER](../features/pretrained_encoders.md#spider) encoder (`pretrained_velox`). It is not tuned: it runs once per dataset with the hyperparameters of the SPIDER paper. SPIDER's pretraining corpus includes the benign data of CLEARSCOPE_E3 and optc_h201.
 
 **Setup.** The strip above the leaderboard gives the PIDSMaker version and commit, the PyTorch, CUDA and PyG versions and the GPU of the runs. The runs shared three servers with an NVIDIA A100 80 GB GPU each, so wall times are indicative. The configs of a sweep share their artifacts: the first config also builds the graphs and features, and the next ones reuse them.
