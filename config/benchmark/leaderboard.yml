@@ -29,35 +29,36 @@ follow:
 metric: adp_score
 tiebreak: discrimination
 run_n_times: 1
+costs: leaderboard_costs.json   # hours per job of the previous runs, to balance --shard
 
 systems:
-  # The slowest first (sweep times of the previous runs), so that the long jobs start early
-  # and are spread over the shards (--shard takes every n-th job)
-  jbeil: {}
-  ocrapt: {}
-  prographer:
-    args: [--evaluation.used_method=node_evaluation]  # per node, to be ranked on adp_score
-  shadewatcher: {}
-  orthrus: {}
-  kairos: {}
+  # The fastest first (sweep times of the previous runs), so that most results come early.
+  # --shard balances the machines with the estimated hours of each job, in leaderboard_costs.json
+  lares:
+    args: [--batching.edge_features=edge_type]
+  anomal_e:
+    args: [--batching.edge_features=edge_type]
+  threatrace: {}
   velox_spider:
     model: pretrained_velox
     name: Velox + SPIDER
     args: ["--featurization.pretrained.weights_path=${PIDSMAKER_SPIDER_WEIGHTS}"]
     dataset_args:
       CADETS_E3: [--training.num_epochs=22]   # as in the SPIDER paper
-  euler: {}
-  rcaid: {}
-  nodlink: {}
-  flash: {}
-  velox: {}
+  egraphsage:
+    args: [--batching.edge_features=edge_type]
   magic: {}
   argus:
     args: [--batching.edge_features=edge_type]   # network IDSs on provenance datasets
-  egraphsage:
-    args: [--batching.edge_features=edge_type]
-  lares:
-    args: [--batching.edge_features=edge_type]
-  anomal_e:
-    args: [--batching.edge_features=edge_type]
-  threatrace: {}
+  flash: {}
+  rcaid: {}
+  nodlink: {}
+  velox: {}
+  euler: {}
+  orthrus: {}
+  kairos: {}
+  prographer:
+    args: [--evaluation.used_method=node_evaluation]  # per node, to be ranked on adp_score
+  shadewatcher: {}
+  ocrapt: {}
+  jbeil: {}

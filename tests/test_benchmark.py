@@ -247,6 +247,15 @@ def test_failed_configs_and_shards(fake):
     assert [j["id"] for j in runner_mod.shard(jobs, "2/2")] == ["velox__THEIA_E3", "fixed__THEIA_E3"]
     with pytest.raises(ValueError):
         runner_mod.shard(jobs, "3/2")
+    # With costs, the shards get about the same hours, each in the order of the spec
+    costs = {"velox__CADETS_E3": 10, "velox__THEIA_E3": 1, "fixed__CADETS_E3": 2}  # fixed__THEIA_E3: median (2)
+    parts = [[j["id"] for j in runner_mod.shard(jobs, f"{i}/2", costs)] for i in (1, 2)]
+    assert parts == [["velox__CADETS_E3"], ["velox__THEIA_E3", "fixed__CADETS_E3", "fixed__THEIA_E3"]]
+    with open(os.path.join(os.path.dirname(spec_file), "costs.json"), "w") as f:
+        json.dump(costs, f)
+    with open(spec_file, "a") as f:
+        f.write("costs: costs.json\n")
+    assert runner_mod.load_spec_and_jobs(spec_file)[0]["costs"] == {k: float(v) for k, v in costs.items()}
     out, _, _, failures = run(fake, spec_file, only=runner_mod.shard(jobs, "2/2"))
     s = json.load(open(os.path.join(out, "runs", "velox__THEIA_E3", "summary.json")))
     assert s["best"] is None and all(c["returncode"] == 3 for c in s["configs"])

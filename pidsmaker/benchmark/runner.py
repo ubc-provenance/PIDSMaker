@@ -141,12 +141,24 @@ def select_metric(job):
     return job["metric"] + suffix, job["tiebreak"] + suffix
 
 
-def shard(jobs, spec_str):
-    """The jobs of shard `i/n` (1-based): every n-th job, from the i-th."""
+def shard(jobs, spec_str, costs=None):
+    """The jobs of shard `i/n` (1-based), in the order of `jobs`: every n-th job from the i-th, or,
+    with `costs` ({job id: estimated hours}), the jobs spread so that the shards get about the same
+    hours (the longest first to the least loaded shard; a job without a cost counts as the median)."""
     i, n = (int(x) for x in spec_str.split("/"))
     if not 1 <= i <= n:
         raise ValueError(f"--shard {spec_str}: expected i/n with 1 <= i <= n")
-    return jobs[i - 1 :: n]
+    if not costs:
+        return jobs[i - 1 :: n]
+    known = sorted(costs[j["id"]] for j in jobs if j["id"] in costs)
+    default = known[len(known) // 2] if known else 1.0
+    cost = {j["id"]: costs.get(j["id"], default) for j in jobs}
+    load, owner = [0.0] * n, {}
+    for k, j in sorted(enumerate(jobs), key=lambda kj: (-cost[kj[1]["id"]], kj[0])):
+        s = min(range(n), key=lambda s: (load[s], s))
+        owner[k] = s
+        load[s] += cost[j["id"]]
+    return [j for k, j in enumerate(jobs) if owner[k] == i - 1]
 
 
 # --------------------------------------------------------------------------------------------

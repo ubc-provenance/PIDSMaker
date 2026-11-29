@@ -24,6 +24,7 @@ their hyperparameters (see config/benchmark/*.yml and the "Run a benchmark" page
 """
 
 import copy
+import json
 import os
 import re
 
@@ -39,6 +40,8 @@ DEFAULTS = {
     "tiebreak": "discrimination",
     "run_n_times": 1,
     "timeout_h": None,
+    # JSON file {job id: estimated hours} (relative to the spec) to balance the shards
+    "costs": None,
 }
 # Short names of the searched keys in the names of the configs (e.g. lr0.001_h128)
 SHORT = {"training.lr": "lr", "training.node_hid_dim": "h", "training.node_out_dim": "o"}
@@ -95,6 +98,22 @@ def _search(value, where):
     return out
 
 
+def _costs(value, spec_file):
+    """{job id: estimated hours} of the `costs` file, or None."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise SpecError("costs: expected the path of a JSON file {job id: estimated hours}")
+    path = os.path.join(os.path.dirname(spec_file), os.path.expandvars(value))
+    try:
+        costs = json.load(open(path))
+    except (OSError, ValueError) as e:
+        raise SpecError(f"costs: cannot read {path}: {e}") from None
+    if not isinstance(costs, dict) or not all(isinstance(v, (int, float)) for v in costs.values()):
+        raise SpecError(f"costs: {path} should map job ids (<system>__<dataset>) to hours")
+    return {k: float(v) for k, v in costs.items()}
+
+
 def load_spec(name_or_path):
     """The spec as a dict with all the defaults filled in: `systems` maps the id of each system to
     {model, name, family, args, dataset_args, datasets, search}."""
@@ -112,6 +131,7 @@ def load_spec(name_or_path):
     spec["path"] = path
     spec["name"] = raw.get("name") or os.path.splitext(os.path.basename(path))[0]
     spec["search"] = _search(spec["search"], "search")
+    spec["costs"] = _costs(spec["costs"], path)
     if not isinstance(spec["follow"], dict):
         raise SpecError("follow: expected a mapping {key: key it follows}")
     if not isinstance(spec.get("run_n_times"), int) or spec["run_n_times"] < 1:

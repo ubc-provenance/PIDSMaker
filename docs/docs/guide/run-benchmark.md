@@ -52,6 +52,7 @@ metric: adp_score                  # selects the best config of each search
 tiebreak: discrimination
 run_n_times: 1                     # > 1: each config runs N times, ranked by the mean
 timeout_h: 12                      # kills a config running longer (optional)
+costs: costs.json                  # estimated hours per job, to balance --shard (optional)
 
 systems:
   velox: {}                        # a system of PIDSMaker, with its config/velox.yml
@@ -78,6 +79,7 @@ systems:
 | `metric`, `tiebreak` | `adp_score`, `discrimination` | Metrics that select the best config: any metric of the evaluation, e.g. `auc`, `ap`, `mcc`, `precision`, `recall`. |
 | `run_n_times` | 1 | Runs of each config, with different seeds (see below). |
 | `timeout_h` | none | Time limit of one config, in hours. |
+| `costs` | none | JSON file `{"<system>__<dataset>": hours}`, relative to the spec: `--shard` then gives each machine about the same hours instead of every n-th job (a job without a cost counts as the median). |
 
 Per system: `model`, `name`, `family`, `args`, `dataset_args`, `datasets` and `search`, as in the example. Args are the usual [command-line arguments](../reference/cli.md) of `pidsmaker <model> <dataset>`; `${VAR}` is replaced by the environment variable `VAR` (e.g. a machine-specific path), and a system whose variables are not set stops the run, unless it is left out with `--systems`.
 
@@ -127,6 +129,8 @@ pidsmaker benchmark run leaderboard --out /shared/bench --shard 1/3 --parallel 4
 pidsmaker benchmark run leaderboard --out /shared/bench --shard 2/3 --parallel 4   # machine 2
 pidsmaker benchmark run leaderboard --out /shared/bench --shard 3/3 --parallel 4   # machine 3
 ```
+
+Each machine runs its jobs in the order of the spec (systems, then datasets). By default, shard *i* takes every n-th job from the *i*-th, so it always gets the same datasets of each system; when the jobs take very different times, give the spec `costs` (e.g. the hours of a previous run) so that the machines finish together.
 
 Without a shared folder, each machine writes its own folder; copy them to one machine (without the artifacts of the jobs) and merge them:
 

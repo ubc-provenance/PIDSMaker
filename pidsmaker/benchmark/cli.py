@@ -50,7 +50,8 @@ def cmd_run(argv):
     ap.add_argument("--systems", help="Only these systems of the spec (comma-separated ids)")
     ap.add_argument("--datasets", help="Only these datasets of the spec (comma-separated)")
     ap.add_argument("--shard", default=None,
-                    help="i/n: runs only every n-th job from the i-th, to split the jobs over n machines")
+                    help="i/n: runs only the i-th of n parts of the jobs, to split them over n machines (every n-th "
+                         "job, or about the same hours per part with the `costs` of the spec)")
     ap.add_argument("--timeout_h", type=float, default=None, help="Kills a config running longer (hours)")
     ap.add_argument("--threads", type=int, default=None, help="CPU threads per job (default: #CPUs / parallel)")
     ap.add_argument("--keep_artifacts", choices=["models", "all", "none"], default="models",
@@ -80,7 +81,7 @@ def cmd_run(argv):
     if not jobs:
         print("No job: check --systems and --datasets against the spec.", file=sys.stderr)
         return 2
-    mine = shard(jobs, opts.shard) if opts.shard else jobs
+    mine = shard(jobs, opts.shard, spec.get("costs")) if opts.shard else jobs
     if opts.dry_run:
         print(dump_plan(mine, opts.out))
         return 0
