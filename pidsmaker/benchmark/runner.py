@@ -470,10 +470,16 @@ def prune_artifacts(art_dir):
     kept = 0
     if not os.path.isdir(art_dir):
         return 0.0
-    for dirpath, _, filenames in os.walk(art_dir, topdown=False):
+    for dirpath, dirnames, filenames in os.walk(art_dir, topdown=False):
         parts = os.path.relpath(dirpath, art_dir).split(os.sep)
-        for f in filenames:
+        for f in filenames + [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]:
             path = os.path.join(dirpath, f)
+            if os.path.islink(path):
+                # A link to the outputs of an earlier task (e.g. the graphs of the construction in
+                # the transformation), possibly pruned already: no space of its own
+                if not any(d in parts for d in KEEP_DIRS):
+                    os.remove(path)
+                continue
             size = os.path.getsize(path)
             if any(d in parts for d in KEEP_DIRS) or (parts[0] == "evaluation" and size <= KEEP_EVAL_MAX_BYTES):
                 kept += size

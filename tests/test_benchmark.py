@@ -452,3 +452,23 @@ def test_encoder_states_are_saved_with_the_weights():
     loaded = GRU(4, 4, device="cpu")
     loaded.load_state_dict(gru.state_dict())
     assert torch.equal(loaded.hidden, gru.hidden)
+
+
+def test_prune_artifacts_with_links(tmp_path):
+    """The links between tasks (e.g. transformation -> construction graphs) do not break the
+    pruning, whichever of the link and its target is pruned first."""
+    art = tmp_path / "artifacts"
+    graphs = art / "construction" / "h1" / "nx"
+    graphs.mkdir(parents=True)
+    (graphs / "graph.pkl").write_bytes(b"x" * 100)
+    tr = art / "transformation" / "h2"
+    tr.mkdir(parents=True)
+    os.symlink(graphs, tr / "nx")               # link to a folder
+    os.symlink(graphs / "gone.pkl", tr / "old")  # already broken
+    models = art / "training" / "h3" / "trained_models" / "model_epoch_0"
+    models.mkdir(parents=True)
+    (models / "model.pkl").write_bytes(b"m" * 10)
+    runner_mod.prune_artifacts(str(art))
+    assert (models / "model.pkl").exists() and not (art / "construction").exists()
+    assert not os.path.lexists(tr / "nx") and not os.path.lexists(tr / "old")
+    assert not (art / "transformation").exists()
