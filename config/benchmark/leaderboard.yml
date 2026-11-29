@@ -1,6 +1,6 @@
 # The benchmark of the leaderboard of the docs (docs/docs/guide/leaderboard.md): every system of
 # PIDSMaker on the nine datasets, each tuned with a coordinate search over its learning rate and
-# width, each config run 5 times (seeds + 0..4), the best config of each sweep being the one with the
+# width, each config trained 5 times (training seed + 0..4), the best config of each sweep being the one with the
 # highest mean adp_score over its runs (the leaderboard shows the mean ± std).
 #
 #   pidsmaker benchmark run leaderboard --out bench/ --parallel 4

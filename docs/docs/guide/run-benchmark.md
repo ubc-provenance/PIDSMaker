@@ -112,7 +112,7 @@ Each config runs `pidsmaker <model> <dataset> <args>` in its own process, with `
 
 ### Mean and std over seeds
 
-With `--run_n_times N` (or `run_n_times: N` in the spec), each config runs N times with the [`run_n_times` experiment](../features/instability.md#measuring-instability): run *i* uses the seeds of the default config + *i*, from the featurization on. The configs are ranked by `adp_score_mean`, and the leaderboard shows the mean ± std over the runs; the bundle has the weights and scores of every run.
+With `--run_n_times N` (or `run_n_times: N` in the spec), each config runs N times with the [`run_n_times` experiment](../features/instability.md#measuring-instability): the features are computed once, and run *i* trains with the training seed of the config + *i*. The configs are ranked by `adp_score_mean`, and the leaderboard shows the mean ± std over the runs; the bundle has the weights and scores of every run.
 
 A search with N runs costs N times more. To measure the stability of tuned configs only, run them without a search:
 

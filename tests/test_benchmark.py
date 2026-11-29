@@ -80,9 +80,7 @@ def fake(tmp_path, monkeypatch):
     def command(self, job, art_dir, result_file, args):
         cmd = [sys.executable, str(script), f"{job['system']}:{job['dataset']}", f"--artifact_dir={art_dir}",
                f"--metrics_file={result_file}", *args]
-        if job["n_runs"] > 1:
-            cmd += ["--experiment=run_n_times", f"--experiment.uncertainty.deep_ensemble.iterations={job['n_runs']}"]
-        return cmd
+        return cmd + runner_mod.run_n_times_args(job["n_runs"])
 
     monkeypatch.setattr(runner_mod.Runner, "command", command)
     monkeypatch.setattr(runner_mod, "resolve_values",
@@ -490,3 +488,6 @@ def test_run_n_times_seeds(tmp_path, restart_from, featurization_changes):
     assert run2.training.seed == t0 + 2
     assert run2.featurization.seed == (f0 + 2 if featurization_changes else cfg.featurization.seed)
     assert (cfg.featurization.seed or 0, cfg.training.seed or 0) == (f0, t0)  # the original is unchanged
+    # The benchmark computes the features once and varies the training seed
+    assert runner_mod.run_n_times_args(1) == []
+    assert "--experiment.uncertainty.deep_ensemble.restart_from=training" in runner_mod.run_n_times_args(5)

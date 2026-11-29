@@ -134,6 +134,15 @@ def plan_hash(job):
     return hashlib.sha1(json.dumps({k: job[k] for k in keys}, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def run_n_times_args(n):
+    """Arguments of the pipeline for n runs of a config: the features are computed once, and run i
+    trains with the training seed + i (the `run_n_times` experiment restarting from the training)."""
+    if n <= 1:
+        return []
+    return ["--experiment=run_n_times", f"--experiment.uncertainty.deep_ensemble.iterations={n}",
+            "--experiment.uncertainty.deep_ensemble.restart_from=training"]
+
+
 def select_metric(job):
     """Metric and tie-break the configs of a job are ranked by: their mean over the runs when
     each config runs several times."""
@@ -229,10 +238,7 @@ class Runner:
         cmd = [self.python, "-m", "pidsmaker.cli", job["system"], job["dataset"],
                f"--artifact_dir={art_dir}/", "--keep_best_epoch_only", "--save_weights",
                f"--metrics_file={result_file}", *args]
-        if job["n_runs"] > 1:
-            cmd += ["--experiment=run_n_times",
-                    f"--experiment.uncertainty.deep_ensemble.iterations={job['n_runs']}"]
-        return cmd
+        return cmd + run_n_times_args(job["n_runs"])
 
     def run_config(self, job, slot, name, args, values, effective):
         run_dir = os.path.join(self.out, "runs", job["id"])
@@ -608,9 +614,7 @@ def bundle_best(out, job, best, summary, scores=True):
             shutil.copy2(svg, os.path.join(dst, name))
     metric, _ = select_metric(job)
     cli_args = [a for a in best["args"]]
-    if job["n_runs"] > 1:
-        cli_args += ["--experiment=run_n_times",
-                     f"--experiment.uncertainty.deep_ensemble.iterations={job['n_runs']}"]
+    cli_args += run_n_times_args(job["n_runs"])
     command = " ".join(["pidsmaker", job["system"], job["dataset"], *cli_args])
     meta = {
         "system": job["board"], "model": job["system"], "dataset": job["dataset"],
