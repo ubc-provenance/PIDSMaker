@@ -18,6 +18,14 @@ class GRU(nn.Module):
     def detach_state(self):
         self.hidden = self.hidden.detach()
 
+    def get_extra_state(self):
+        """The hidden state carried across graphs, saved with the weights (see `--from_weights`)."""
+        return {"hidden": self.hidden.detach().cpu()}
+
+    def set_extra_state(self, state):
+        if state and state.get("hidden") is not None:
+            self.hidden = state["hidden"].to(self.device)
+
     def _init_hidden(self):
         return torch.zeros(self.hidden_units, self.h_dim, requires_grad=True).to(self.device)
 

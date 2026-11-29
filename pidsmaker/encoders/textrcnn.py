@@ -80,3 +80,13 @@ class TextRCNN(nn.Module):
 
     def reset_state(self):
         self.history = []
+
+    def get_extra_state(self):
+        """The history (embeddings of the last snapshots) is part of the state of the model, so
+        that weights saved after a training epoch (`--save_weights`) infer as the trained model
+        when loaded (`--from_weights`): the first validation snapshots see the last training ones."""
+        return {"history": [h.detach().cpu() for h in self.history]}
+
+    def set_extra_state(self, state):
+        if state and "history" in state:
+            self.history = list(state["history"])

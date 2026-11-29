@@ -127,7 +127,9 @@ class LastMessageStore(torch.nn.Module):
     It needs no data-dependent shapes, hence no GPU->CPU synchronization, which dominated the
     time of the TGN on the GPU (a few ms of GPU work per batch of 1024 edges).
 
-    The tensors are non-persistent buffers: they follow the module's device and are not saved.
+    The tensors are non-persistent buffers: they follow the module's device. The pending events
+    (the valid rows) are saved with the weights as extra state, so that weights saved after a
+    training epoch (`--save_weights`) infer as the trained model when loaded (`--from_weights`).
     """
 
     def __init__(self, num_nodes: int, msg_dim: int):
@@ -141,6 +143,21 @@ class LastMessageStore(torch.nn.Module):
 
     def reset(self):
         self.valid.fill_(False)
+
+    def get_extra_state(self):
+        idx = self.valid.nonzero().view(-1)
+        return {"node": idx.cpu(), "msg": self.msg[idx].cpu(), "other": self.other[idx].cpu(),
+                "t": self.t[idx].cpu()}
+
+    def set_extra_state(self, state):
+        if not state or "node" not in state:
+            return
+        self.valid.fill_(False)
+        idx = state["node"].to(self.valid.device)
+        self.msg[idx] = state["msg"].to(self.msg.device, self.msg.dtype)
+        self.other[idx] = state["other"].to(self.other.device)
+        self.t[idx] = state["t"].to(self.t.device)
+        self.valid[idx] = True
 
     def update(self, node: Tensor, other: Tensor, t: Tensor, raw_msg: Tensor):
         """Stores, for each node of `node`, its event (node, other, t, raw_msg) with the largest

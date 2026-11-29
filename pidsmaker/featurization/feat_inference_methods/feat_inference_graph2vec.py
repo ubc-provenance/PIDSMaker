@@ -31,6 +31,7 @@ from pidsmaker.featurization.featurization_methods.featurization_graph2vec impor
     snapshot_seed,
     snapshot_words,
 )
+from pidsmaker.preprocessing.build_graph_methods.build_default_graphs import get_num_workers
 from pidsmaker.utils.utils import log, log_tqdm
 
 # Set in the parent process before forking the workers, to share the model without copies
@@ -68,8 +69,10 @@ def main(cfg, sorted_paths, out_dir):
         if os.path.exists(out_path):  # empty graphs have no output
             tasks.append((path, out_path, g2v_cfg.wl_iterations, g2v_cfg.infer_epochs))
 
-    workers = max(1, g2v_cfg.num_workers)
-    # Forked workers share the model loaded in this process
+    # Each snapshot is inferred with its own seed, independently of the others: the processes
+    # (--num_workers) do not change the embeddings, unlike the threads of the training
+    # (graph2vec.num_workers). Forked workers share the model loaded in this process.
+    workers = max(1, min(get_num_workers(cfg), len(tasks)))
     fork = multiprocessing.get_context("fork")
     with ProcessPoolExecutor(max_workers=workers, mp_context=fork) as pool:
         oov = list(

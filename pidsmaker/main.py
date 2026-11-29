@@ -503,8 +503,11 @@ def cli(argv=None):
     )
     tags = args.tags.split(",") if args.tags != "" else [args.model]
 
+    mode = "online" if (args.wandb and args.tuning_mode == "none") else "disabled"
+    if mode == "online" and os.environ.get("WANDB_MODE") == "offline":
+        mode = "offline"  # logged locally, uploaded later with `wandb sync`
     wandb.init(
-        mode=("online" if (args.wandb and args.tuning_mode == "none") else "disabled"),
+        mode=mode,
         project=args.project,
         name=exp_name,
         tags=tags,
