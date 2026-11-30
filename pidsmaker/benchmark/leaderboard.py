@@ -40,6 +40,7 @@ import warnings
 
 import yaml
 
+from pidsmaker.benchmark.runner import run_n_times_args
 from pidsmaker.config.pipeline import ROOT_PROJECT_PATH
 
 REPO = os.path.abspath(str(ROOT_PROJECT_PATH))
@@ -555,8 +556,7 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
 
         weights_ph = [f"{WEIGHTS_ARG}{WEIGHTS_PLACEHOLDER}" for _ in weights_args]
         explicit = [a for a in best_args if not a.startswith(WEIGHTS_ARG)] + weights_ph
-        run_n = ([] if n_runs <= 1 else ["--experiment=run_n_times",
-                                         f"--experiment.uncertainty.deep_ensemble.iterations={n_runs}"])
+        run_n = run_n_times_args(n_runs)
         entries[key] = {
             "system": bid, "dataset": ds, "status": "done", "job": jid, "model": model,
             "machine": s.get("machine"), "code": job["code"], "best": best["name"],

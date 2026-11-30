@@ -274,6 +274,25 @@ def test_merge_shards(fake):
     assert runner_mod.merge(merged, outs, log=lambda m: None) == 0  # already merged
 
 
+def test_merge_machine_specific_args(fake, monkeypatch):
+    """A system whose args expand an environment variable (e.g. a path of weights) has another plan
+    on each machine: the merged folder keeps each job as its machine ran it, so it counts as done."""
+    spec_file = write_spec(fake, SPEC.replace("velox: {}", "velox: {args: ['--featurization.pretrained.weights_path=${PM_TEST_W}']}"))
+    outs = []
+    for i, path in ((1, "/m1/w"), (2, "/m2/w")):
+        monkeypatch.setenv("PM_TEST_W", path)
+        spec, jobs = runner_mod.load_spec_and_jobs(spec_file, systems=["velox"])
+        outs.append(run(fake, spec_file, out=f"w{i}", systems=["velox"], only=runner_mod.shard(jobs, f"{i}/2"))[0])
+    from pidsmaker.benchmark.leaderboard import build
+
+    merged = str(fake / "merged_w")
+    assert runner_mod.merge(merged, outs, log=lambda m: None) == 2
+    data, _ = build(merged, os.path.join(merged, "leaderboard"), config_dir=os.path.join(merged, "tuned"))
+    assert all(data["entries"][f"velox/{d}"]["status"] == "done" for d in ("CADETS_E3", "THEIA_E3"))
+    cmd = data["entries"]["velox/CADETS_E3"]["cmd_explicit"]
+    assert "--experiment" not in cmd  # a single run
+
+
 def test_run_n_times_ranks_by_mean(fake):
     out, jobs, _, _ = run(fake, write_spec(fake, SPEC), run_n_times=3, systems=["velox"], datasets=["CADETS_E3"])
     s = json.load(open(os.path.join(out, "runs", "velox__CADETS_E3", "summary.json")))

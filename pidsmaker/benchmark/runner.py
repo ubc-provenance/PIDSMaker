@@ -787,6 +787,9 @@ def merge(dst, sources, artifacts=False, log=print):
             s = _read_json(os.path.join(run_dir, "summary.json"))
             if s is None or (s.get("end") or 0) <= ends.get(j["id"], -1):
                 continue
+            # The job as this machine ran it: its plan may differ from the other machines' when
+            # its args expand environment variables (e.g. a path of weights on that machine)
+            jobs[j["id"]] = j
             ignore = None if artifacts else shutil.ignore_patterns("artifacts", "RUNNING")
             shutil.rmtree(os.path.join(dst, "runs", j["id"]), ignore_errors=True)
             shutil.copytree(run_dir, os.path.join(dst, "runs", j["id"]), ignore=ignore)
