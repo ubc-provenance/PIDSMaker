@@ -135,7 +135,14 @@ def standard_evaluation(cfg, evaluation_fn, group_by_time_window=False):
             if os.path.exists(distrib):
                 stats["distrib_img"] = wandb.Image(distrib)
 
-        wandb.log(stats)
+        # The distribution of the scores of each epoch (SVG), also in uncertainty experiments (kept
+        # out of `stats`, whose values are averaged over the runs)
+        distribution = os.path.join(out_dir, f"distribution_{model_epoch_dir}.svg")
+        if wandb.run is not None and os.path.exists(distribution):
+            with open(distribution) as f:
+                wandb.log({**stats, "score_distribution": wandb.Html(f.read())})
+        else:
+            wandb.log(stats)
 
         best_metrics = best_metric_pick_best_epoch(stats, best_metrics, cfg)
 

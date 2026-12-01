@@ -887,6 +887,13 @@ def merge(dst, sources, artifacts=False, log=print):
 # Weights & Biases
 
 
+def _local_wandb_summary(cfg_dir, run_id):
+    """The summary of the offline W&B run `run_id` of a config folder, or {}."""
+    files = glob.glob(os.path.join(cfg_dir, "wandb", f"offline-run-*-{run_id}", "files", "wandb-summary.json"))
+    summary = _read_json(files[0]) if files else None
+    return {k: v for k, v in (summary or {}).items() if not k.startswith("_")}
+
+
 def sync_wandb(out, log=print):
     """Uploads the W&B runs of a benchmark logged offline (`wandb sync`), tags the best and default
     config of each job (`best`, `default`), and writes <out>/wandb.json: the project and the
@@ -933,7 +940,13 @@ def sync_wandb(out, log=print):
             if want:
                 try:
                     run = api.run(path)
-                    if not want <= set(run.tags):
+                    # `run.update()` also writes the summary: right after a sync, the server may
+                    # not have it yet, so it is set from the run's local summary (not erased)
+                    local = _local_wandb_summary(cfg_dir, w["id"])
+                    empty = not dict(run.summary) and local
+                    if not want <= set(run.tags) or empty:
+                        if empty:
+                            run.summary.update(local)
                         run.tags = sorted(set(run.tags) | want)
                         run.update()
                         tagged += 1
