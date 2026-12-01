@@ -748,15 +748,16 @@ def model_card(meta):
             "(`--training.seed=<seed>`, see *Seeds* above), e.g. for the first run:",
             "",
             "```shell",
-            f"mkdir -p {target} && cp -r weights/run_1/. {target}",
-            f"[ -d weights/featurization ] && cp -r weights/featurization {target}",
+            "# BUNDLE: this folder; PIDSMAKER: your clone of PIDSMaker",
+            f"mkdir -p $PIDSMAKER/{target} && cp -r $BUNDLE/weights/run_1/. $PIDSMAKER/{target}",
+            f"[ -d $BUNDLE/weights/featurization ] && cp -r $BUNDLE/weights/featurization $PIDSMAKER/{target}",
             "```",
             "",
         ]
     else:
         lines += [
-            f"To evaluate with these weights instead of training, copy `weights/` to `{target}` in "
-            "PIDSMaker and add `--from_weights` to the command.",
+            f"To evaluate with these weights instead of training, copy the content of `weights/` to "
+            f"`{target}` in your clone of PIDSMaker and add `--from_weights` to the command.",
             "",
         ]
     return "\n".join(lines)

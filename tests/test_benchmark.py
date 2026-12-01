@@ -545,7 +545,7 @@ def test_bundle_shares_the_featurization_of_its_runs(tmp_path):
     assert all((shared / "weights" / f"run_{i}" / "state_dict.pkl").exists() for i in (1, 2, 3))
     meta = json.load(open(shared / "meta.json"))
     assert "weights/featurization/fasttext.pkl" in meta["weights"] and len(meta["weights"]) == 4
-    assert "weights/run_1/." in (shared / "README.md").read_text()
+    assert "$BUNDLE/weights/run_1/. $PIDSMAKER/weights/nodlink/CADETS_E3/" in (shared / "README.md").read_text()
     assert not runner_mod.share_featurization_of_bundle(str(shared))  # already shared
 
     different = bundle("different", same=False)
