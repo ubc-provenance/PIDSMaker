@@ -19,6 +19,7 @@ shared but files, so the jobs can be split over machines (`--shard i/n`) writing
 folder, or to folders merged afterwards.
 """
 
+import glob
 import hashlib
 import json
 import os
@@ -625,6 +626,7 @@ def bundle_best(out, job, best, summary, scores=True):
         "environment": environment(), "date": time.strftime("%Y-%m-%d"), "weights": sorted(weights),
         "scores": sorted(score_files),
     }
+    meta["weights"] = share_featurization(dst, meta["weights"])
     _write_json(os.path.join(dst, "meta.json"), meta)
     with open(os.path.join(dst, "metrics.json"), "w") as f:
         json.dump({k: v for k, v in result.items() if k != "paths"}, f, indent=1)
@@ -633,6 +635,60 @@ def bundle_best(out, job, best, summary, scores=True):
     with open(os.path.join(dst, "README.md"), "w") as f:
         f.write(model_card(meta))
     return dst
+
+
+def _tree_digest(path):
+    """(relative path, size, sha1) of the files of a folder."""
+    import hashlib
+
+    out = []
+    for root, _, files in os.walk(path):
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            h = hashlib.sha1()
+            with open(full, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 22), b""):
+                    h.update(chunk)
+            out.append((os.path.relpath(full, path), os.path.getsize(full), h.hexdigest()))
+    return sorted(out)
+
+
+def share_featurization(dst, weights):
+    """When the runs of a bundle share their featurization (the runs restart from the training),
+    keeps one copy of its models, in weights/featurization/, instead of one per run. Returns the
+    list of weight files updated."""
+    runs = sorted(glob.glob(os.path.join(dst, "weights", "run_*", "featurization")))
+    if len(runs) < 2 or len({json.dumps(_tree_digest(r)) for r in runs}) != 1:
+        return weights
+    shared = os.path.join(dst, "weights", "featurization")
+    shutil.rmtree(shared, ignore_errors=True)
+    shutil.move(runs[0], shared)
+    for r in runs[1:]:
+        shutil.rmtree(r)
+    out = []
+    for w in weights:
+        parts = w.split("/")
+        if len(parts) > 3 and parts[0] == "weights" and parts[1].startswith("run_") and parts[2] == "featurization":
+            w = "/".join(["weights", "featurization", *parts[3:]])
+        if w not in out:
+            out.append(w)
+    return sorted(out)
+
+
+def share_featurization_of_bundle(dst):
+    """`share_featurization` on a bundle written before it existed: updates its meta.json and
+    README. Returns whether it changed."""
+    meta = _read_json(os.path.join(dst, "meta.json"))
+    if not meta:
+        return False
+    weights = share_featurization(dst, meta.get("weights") or [])
+    if weights == meta.get("weights"):
+        return False
+    meta["weights"] = weights
+    _write_json(os.path.join(dst, "meta.json"), meta)
+    with open(os.path.join(dst, "README.md"), "w") as f:
+        f.write(model_card(meta))
+    return True
 
 
 def model_card(meta):
@@ -679,12 +735,30 @@ def model_card(meta):
         "if benign). Node ids are the `index_id` of the nodes in the dataset;",
         "- `weights/`: the weights of the best epoch (`state_dict.pkl`, or `submodels.pkl` for ThreaTrace) "
         "and the models of the featurization (`featurization/`)"
-        + (", one folder per run" if meta["n_runs"] > 1 else "") + ".",
-        "",
-        "To evaluate with these weights instead of training, copy `weights/` to "
-        f"`weights/{meta['model']}/{meta['dataset']}/` in PIDSMaker and add `--from_weights` to the command.",
+        + ("; one folder per run (`run_1/`, ...), and one `featurization/` when the runs share it"
+           if meta["n_runs"] > 1 else "") + ".",
         "",
     ]
+    target = f"weights/{meta['model']}/{meta['dataset']}/"
+    if meta["n_runs"] > 1:
+        lines += [
+            f"To evaluate run *i* with its weights instead of training, copy `weights/run_<i>/` (and "
+            f"`weights/featurization/` if there) to `{target}` in PIDSMaker, and add `--from_weights` to "
+            "the command without its `--experiment` arguments, with the training seed of the run "
+            "(`--training.seed=<seed>`, see *Seeds* above), e.g. for the first run:",
+            "",
+            "```shell",
+            f"mkdir -p {target} && cp -r weights/run_1/. {target}",
+            f"[ -d weights/featurization ] && cp -r weights/featurization {target}",
+            "```",
+            "",
+        ]
+    else:
+        lines += [
+            f"To evaluate with these weights instead of training, copy `weights/` to `{target}` in "
+            "PIDSMaker and add `--from_weights` to the command.",
+            "",
+        ]
     return "\n".join(lines)
 
 
@@ -792,14 +866,16 @@ def merge(dst, sources, artifacts=False, log=print):
             jobs[j["id"]] = j
             ignore = None if artifacts else shutil.ignore_patterns("artifacts", "RUNNING")
             shutil.rmtree(os.path.join(dst, "runs", j["id"]), ignore_errors=True)
-            shutil.copytree(run_dir, os.path.join(dst, "runs", j["id"]), ignore=ignore)
+            # Links are copied as links: those of the W&B runs point to files that may be gone
+            shutil.copytree(run_dir, os.path.join(dst, "runs", j["id"]), ignore=ignore, symlinks=True)
             os.makedirs(os.path.join(dst, "collected"), exist_ok=True)
             _write_json(os.path.join(dst, "collected", f"{j['id']}.json"), s)
             bundle = os.path.join(src, "best", j["dataset"], j.get("board", j["system"]))
             if os.path.isdir(bundle):
                 target = os.path.join(dst, "best", j["dataset"], j.get("board", j["system"]))
                 shutil.rmtree(target, ignore_errors=True)
-                shutil.copytree(bundle, target)
+                shutil.copytree(bundle, target, symlinks=True)
+                share_featurization_of_bundle(target)
             ends[j["id"]] = s.get("end") or 0
             copied += 1
     _write_json(os.path.join(dst, "jobs.json"), list(jobs.values()))
@@ -816,7 +892,6 @@ def sync_wandb(out, log=print):
     config of each job (`best`, `default`), and writes <out>/wandb.json: the project and the
     URL of each run, used by the leaderboard. Only the run of the attempt that produced the
     result of each config is uploaded (not those of interrupted attempts). Can be run again."""
-    import glob
 
     jobs = _read_json(os.path.join(out, "jobs.json")) or []
     record = {"runs": {}}

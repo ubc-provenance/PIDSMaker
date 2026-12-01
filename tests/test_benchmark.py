@@ -265,8 +265,14 @@ def test_merge_shards(fake):
     spec_file = write_spec(fake, SPEC)
     spec, jobs = runner_mod.load_spec_and_jobs(spec_file)
     outs = [run(fake, spec_file, out=f"m{i}", only=runner_mod.shard(jobs, f"{i}/2"))[0] for i in (1, 2)]
+    # A W&B run links to files that are gone (the metrics of an artifact, a log in /tmp)
+    wb = os.path.join(outs[0], "runs", "velox__CADETS_E3", "wandb", "offline-run-x", "files")
+    os.makedirs(wb)
+    os.symlink("/nonexistent/method_to_metrics.pkl", os.path.join(wb, "method_to_metrics.pkl"))
     merged = str(fake / "merged")
     assert runner_mod.merge(merged, outs, log=lambda m: None) == 4
+    assert os.path.islink(os.path.join(merged, "runs", "velox__CADETS_E3", "wandb", "offline-run-x",
+                                       "files", "method_to_metrics.pkl"))
     states = runner_mod.job_states(merged)
     assert all(st["status"] == "done" for st in states.values()) and len(states) == 4
     assert os.path.exists(os.path.join(merged, "best", "THEIA_E3", "velox", "weights", "state_dict.pkl"))
@@ -510,3 +516,38 @@ def test_run_n_times_seeds(tmp_path, restart_from, featurization_changes):
     # The benchmark computes the features once and varies the training seed
     assert runner_mod.run_n_times_args(1) == []
     assert "--experiment.uncertainty.deep_ensemble.restart_from=training" in runner_mod.run_n_times_args(5)
+
+
+def test_bundle_shares_the_featurization_of_its_runs(tmp_path):
+    """The runs of a config restart from the training, so they share their featurization: the
+    bundle keeps one copy of its models (weights/featurization/) instead of one per run."""
+    def bundle(name, same):
+        dst = tmp_path / name
+        weights = []
+        for i in (1, 2, 3):
+            f = dst / "weights" / f"run_{i}" / "featurization"
+            f.mkdir(parents=True)
+            (f / "fasttext.pkl").write_bytes(b"model" if same else bytes([i]))
+            (dst / "weights" / f"run_{i}" / "state_dict.pkl").write_bytes(bytes([i]))
+            weights += [f"weights/run_{i}/featurization/fasttext.pkl", f"weights/run_{i}/state_dict.pkl"]
+        meta = {"system": "nodlink", "model": "nodlink", "dataset": "CADETS_E3", "config": "c", "metric": "adp_score_mean",
+                "score": 0.5, "score_std": 0.1, "n_runs": 3, "seeds": [{"training": i} for i in range(3)],
+                "epochs": [1, 2, 3], "command": "pidsmaker nodlink CADETS_E3", "date": "d", "weights": weights,
+                "environment": {}}
+        with open(dst / "meta.json", "w") as fh:
+            json.dump(meta, fh)
+        return dst
+
+    shared = bundle("shared", same=True)
+    assert runner_mod.share_featurization_of_bundle(str(shared))
+    assert (shared / "weights" / "featurization" / "fasttext.pkl").read_bytes() == b"model"
+    assert not list(shared.glob("weights/run_*/featurization"))
+    assert all((shared / "weights" / f"run_{i}" / "state_dict.pkl").exists() for i in (1, 2, 3))
+    meta = json.load(open(shared / "meta.json"))
+    assert "weights/featurization/fasttext.pkl" in meta["weights"] and len(meta["weights"]) == 4
+    assert "weights/run_1/." in (shared / "README.md").read_text()
+    assert not runner_mod.share_featurization_of_bundle(str(shared))  # already shared
+
+    different = bundle("different", same=False)
+    assert not runner_mod.share_featurization_of_bundle(str(different))
+    assert len(list(different.glob("weights/run_*/featurization"))) == 3
