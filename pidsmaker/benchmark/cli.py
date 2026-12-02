@@ -11,6 +11,7 @@ and publish its best models (see the "Run a benchmark" page of the docs).
 
 import argparse
 import os
+import signal
 import sys
 import time
 
@@ -95,6 +96,10 @@ def cmd_run(argv):
                     wandb_project=opts.wandb_project, wandb_online=opts.wandb_online,
                     bundle_scores=not opts.no_scores,
                     log=lambda m: print(f"{time.strftime('%H:%M:%S')}  {m}", flush=True))
+    # Ctrl-C and SIGTERM stop the runner cleanly (its configs are killed, the run can be resumed),
+    # also when started in the background, where SIGINT is ignored by default
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         failures = runner.run()
     except KeyboardInterrupt:
