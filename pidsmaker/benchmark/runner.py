@@ -23,6 +23,7 @@ import glob
 import hashlib
 import json
 import os
+import queue
 import shutil
 import signal
 import socket
@@ -232,6 +233,20 @@ class Runner:
         self._procs = set()
         self._lock = threading.Lock()
         self._stop = threading.Event()
+        # `parallel` slots shared by all the configs (one GPU process each): a job takes a slot per
+        # config it runs, so the configs of one stage of a search run at the same time when free
+        self._free_slots = queue.Queue()
+        for s in range(self.parallel):
+            self._free_slots.put(s)
+
+    def _acquire_slot(self):
+        while True:
+            if self._stop.is_set():
+                raise KeyboardInterrupt
+            try:
+                return self._free_slots.get(timeout=1)
+            except queue.Empty:
+                pass
 
     # ---- one config
 
@@ -241,7 +256,7 @@ class Runner:
                f"--metrics_file={result_file}", *args]
         return cmd + run_n_times_args(job["n_runs"])
 
-    def run_config(self, job, slot, name, args, values, effective):
+    def run_config(self, job, name, args, values, effective):
         run_dir = os.path.join(self.out, "runs", job["id"])
         cfg_dir = os.path.join(run_dir, name)
         info_file, res_file = os.path.join(cfg_dir, "info.json"), os.path.join(cfg_dir, "result.json")
@@ -249,6 +264,14 @@ class Runner:
         if info is not None and info.get("args") == args:  # done in an earlier run
             info["result"] = _read_json(res_file)
             return info
+        slot = self._acquire_slot()
+        try:
+            return self._run_config(job, slot, name, args, values, effective, run_dir, cfg_dir,
+                                    info_file, res_file)
+        finally:
+            self._free_slots.put(slot)
+
+    def _run_config(self, job, slot, name, args, values, effective, run_dir, cfg_dir, info_file, res_file):
         os.makedirs(cfg_dir, exist_ok=True)
         if os.path.exists(res_file):
             os.remove(res_file)
@@ -312,7 +335,7 @@ class Runner:
         _write_json(os.path.join(self.out, "runs", job["id"], "RUNNING"),
                     {"host": self.host, "pid": os.getpid(), "config": config, "since": time.time()})
 
-    def run_job(self, job, slot):
+    def run_job(self, job):
         run_dir = os.path.join(self.out, "runs", job["id"])
         os.makedirs(run_dir, exist_ok=True)
         self._mark_running(job, None)
@@ -341,12 +364,25 @@ class Runner:
         def run(values):
             name = config_name(values, list(search)) if search else default_name
             if name not in infos:
+                infos[name] = None  # keeps the order of the configs
                 args = job["extra"] + config_args(values, defaults, follow)
-                infos[name] = self.run_config(job, slot, name, args, values, effective(values))
+                infos[name] = self.run_config(job, name, args, values, effective(values))
             return infos[name]
 
+        def run_stage(candidates):
+            """The configs of one stage, at the same time (each takes a free slot). The first
+            config of a job runs alone: it builds the artifacts the others reuse (graphs, features)."""
+            candidates = list(candidates)
+            if not any(infos.values()):
+                run(candidates.pop(0))
+            if len(candidates) <= 1:
+                return [run(v) for v in candidates]
+            with ThreadPoolExecutor(len(candidates)) as ex:
+                futures = [ex.submit(run, v) for v in candidates]
+                return [f.result() for f in futures]
+
         def best_of(candidates):
-            ok = [i for i in candidates if i.get("result")]
+            ok = [i for i in candidates if i and i.get("result")]
             return max(ok, key=lambda i: rank_key(i["result"], metric, tiebreak, i["name"] == default_name),
                        default=None)
 
@@ -355,8 +391,7 @@ class Runner:
         else:
             best = dict(default_values)
             for stage in range(len(search)):
-                for values in stage_candidates(search, defaults, best, stage):
-                    run(values)
+                run_stage(stage_candidates(search, defaults, best, stage))
                 b = best_of(infos.values())
                 if b is not None:
                     best = dict(b["values"])
@@ -423,26 +458,19 @@ class Runner:
             stale = os.path.join(self.out, "runs", job["id"], "summary.json")
             if os.path.exists(stale):
                 os.remove(stale)
-        slots = list(range(self.parallel))
-        slot_lock = threading.Lock()
         failures = []
 
         def worker(job):
             if self._stop.is_set():
                 return
-            with slot_lock:
-                slot = slots.pop(0)
             try:
                 self.log(f"start {job['id']}")
-                self.run_job(job, slot)
+                self.run_job(job)
             except KeyboardInterrupt:
                 pass
             except Exception as e:  # noqa: BLE001  (one job failing does not stop the others)
                 failures.append((job["id"], repr(e)))
                 self.log(f"error {job['id']}: {e!r}")
-            finally:
-                with slot_lock:
-                    slots.append(slot)
 
         pool = ThreadPoolExecutor(self.parallel)
         futures = [pool.submit(worker, j) for j in todo]

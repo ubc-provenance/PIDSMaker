@@ -29,8 +29,9 @@ DEFAULTS = {"training.lr": 0.0001, "training.node_hid_dim": 128, "training.node_
 # adp_score peaks at lr=0.001 and node_hid_dim=64; writes weights, scores, a figure and the
 # metrics file (with the paths of the outputs of each run) as the pipeline does
 FAKE_PIPELINE = textwrap.dedent('''
-    import json, math, os, sys
+    import json, math, os, sys, time
     import pandas as pd, torch
+    time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
     args = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
     lr = float(args.get("training.lr", 1e-4)); hid = int(args.get("training.node_hid_dim", 128))
     n = int(args.get("experiment.uncertainty.deep_ensemble.iterations", 1)) if "experiment" in args else 1
@@ -551,3 +552,23 @@ def test_bundle_shares_the_featurization_of_its_runs(tmp_path):
     different = bundle("different", same=False)
     assert not runner_mod.share_featurization_of_bundle(str(different))
     assert len(list(different.glob("weights/run_*/featurization"))) == 3
+
+
+def test_configs_of_a_stage_run_at_the_same_time(fake, monkeypatch):
+    """With free slots, the configs of a stage run together; the first config of a job runs alone
+    (it builds the artifacts the others reuse)."""
+    monkeypatch.setenv("FAKE_SLEEP", "1.5")
+    spec_file = write_spec(fake, SPEC)
+    out, _, _, failures = run(fake, spec_file, systems=["velox"], datasets=["CADETS_E3"], parallel=3)
+    assert not failures
+    summary = json.load(open(os.path.join(out, "runs", "velox__CADETS_E3", "summary.json")))
+    spans = [(c["end"] - c["wall_s"], c["end"]) for c in summary["configs"]]
+    assert len(spans) == 5 and summary["best"] == "lr0.001_h64"
+    first, lrs, widths = spans[0], spans[1:3], spans[3:]
+
+    def overlap(a, b):
+        return min(a[1], b[1]) - max(a[0], b[0]) > 0.5
+
+    assert all(s[0] >= first[1] - 0.2 for s in spans[1:])           # the first config alone
+    assert overlap(*lrs) and overlap(*widths)                         # each stage together
+    assert min(w[0] for w in widths) >= max(l[1] for l in lrs) - 0.2  # stage 2 after stage 1

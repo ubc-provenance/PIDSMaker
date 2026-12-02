@@ -35,9 +35,10 @@ def cmd_run(argv):
                                  description="Runs the jobs of a spec (one per system and dataset), or resumes them.")
     ap.add_argument("spec", help="YAML spec file, or name of a spec of config/benchmark/ (e.g. leaderboard)")
     ap.add_argument("--out", required=True, help="Output folder of the benchmark (created; reused to resume)")
-    ap.add_argument("--parallel", type=int, default=1, help="Jobs run at the same time (default: 1)")
+    ap.add_argument("--parallel", type=int, default=1, help="Configs run at the same time, one GPU process each (default: 1): the configs of a "
+                         "stage of a search run together when slots are free")
     ap.add_argument("--gpus", default=None,
-                    help="GPUs to use, e.g. 0,1: job slot i uses GPU i mod #GPUs (default: all visible GPUs)")
+                    help="GPUs to use, e.g. 0,1: slot i uses GPU i mod #GPUs (default: all visible GPUs)")
     ap.add_argument("--run_n_times", type=int, default=None,
                     help="Runs each config N times with different seeds and ranks the configs by the mean "
                          "of the metric (adp_score_mean), reporting its std (default: run_n_times of the spec)")
