@@ -17,6 +17,7 @@ import random
 import shutil
 import sys
 import time
+import warnings
 from collections import defaultdict
 from datetime import datetime
 from time import mktime
@@ -27,10 +28,35 @@ import numpy as np
 import pytz
 import torch
 
-try:  # Only hit the network when the tokenizer data is actually missing
-    nltk.data.find("tokenizers/punkt_tab")  # used by `word_tokenize` since nltk 3.8.2
-except LookupError:
-    nltk.download("punkt_tab", quiet=True)
+# The tokenizer data of `word_tokenize` (punkt_tab, since nltk 3.8.2). NLTK >= 3.10 neither reads
+# nor installs data in a folder that other accounts can write to, e.g. a ~/nltk_data created with
+# a umask of 002 (the default on Ubuntu), so missing data goes into a private folder of PIDSMaker.
+NLTK_DIR = os.path.join(
+    os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "pidsmaker", "nltk_data"
+)
+
+
+def _ensure_punkt_tab():
+    if os.path.isdir(NLTK_DIR) and NLTK_DIR not in nltk.data.path:
+        nltk.data.path.insert(0, NLTK_DIR)
+    try:  # Only hit the network when the tokenizer data is actually missing
+        with warnings.catch_warnings():  # the folders NLTK refuses: handled below
+            warnings.simplefilter("ignore", RuntimeWarning)
+            nltk.data.find("tokenizers/punkt_tab")
+        return
+    except LookupError:
+        pass
+    try:
+        os.makedirs(NLTK_DIR, mode=0o755, exist_ok=True)
+        os.chmod(NLTK_DIR, 0o755)  # not writable by the group, whatever the umask
+    except OSError:  # e.g. a read-only home: `word_tokenize` raises the error of NLTK
+        return
+    if NLTK_DIR not in nltk.data.path:
+        nltk.data.path.insert(0, NLTK_DIR)
+    nltk.download("punkt_tab", download_dir=NLTK_DIR, quiet=True)
+
+
+_ensure_punkt_tab()
 
 from pidsmaker.config import update_cfg_for_multi_dataset
 from pidsmaker.utils import console
@@ -320,7 +346,9 @@ def get_all_graphs_for_dates(base_dir: str, dates: list[str]):
 def load_graphs_for_dates(base_dir: str, dates: list[str]):
     """Loads all graph snapshots for a given list of dates."""
     return [
-        torch.load(path, weights_only=False) for date in dates for path in get_all_graphs_for_dates(base_dir, [date])
+        torch.load(path, weights_only=False)
+        for date in dates
+        for path in get_all_graphs_for_dates(base_dir, [date])
     ]
 
 
@@ -444,6 +472,7 @@ def get_device(cfg):
     # The device is shown at the start of the run
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+
 def copy_directory(src_path, dest_path):
     if not os.path.isdir(src_path):
         log(f"The source path '{src_path}' does not exist or is not a directory.")
@@ -477,7 +506,11 @@ def symlink_directory(src_path, dest_path):
     src_path = os.path.abspath(src_path)
     os.makedirs(os.path.dirname(dest_path), exist_ok=True)
     os.symlink(src_path, dest_path)
-    log(console.style(f"Linked {console.short_path(dest_path)} -> {console.short_path(src_path)}", "dim"))
+    log(
+        console.style(
+            f"Linked {console.short_path(dest_path)} -> {console.short_path(src_path)}", "dim"
+        )
+    )
 
 
 def get_split_to_files(cfg, base_dir):
@@ -491,9 +524,7 @@ def get_split_to_files(cfg, base_dir):
 def gen_relation_onehot(rel2id):
     num_rels = len(rel2id.keys()) // 2
     max_id = max(v for v in rel2id.values() if type(v) is int)
-    relvec = torch.nn.functional.one_hot(
-        torch.arange(0, max_id), num_classes=max_id
-    )
+    relvec = torch.nn.functional.one_hot(torch.arange(0, max_id), num_classes=max_id)
     rel2vec = {}
     for i in rel2id.keys():
         if type(i) is not int:

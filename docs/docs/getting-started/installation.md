@@ -151,11 +151,11 @@ export PIDSMAKER_DATASETS_DIR=/path/to/large/disk/pidsmaker/datasets
 export PIDSMAKER_ARTIFACT_DIR=/path/to/large/disk/pidsmaker/artifacts
 ```
 
-Compute nodes often have no internet access. From a login node, download the datasets, and the NLTK tokenizer data that PIDSMaker otherwise downloads the first time it is imported:
+Compute nodes often have no internet access. From a login node, download the datasets, and import PIDSMaker once so that it downloads the NLTK tokenizer data:
 
 ```shell
 pidsmaker download CADETS_E3 THEIA_E3
-python -m nltk.downloader punkt_tab
+python -c "import pidsmaker.utils.utils"  # NLTK tokenizer data, in ~/.cache/pidsmaker/nltk_data
 ```
 
 In your jobs, activate the environment, set `PIDSMAKER_AUTO_DOWNLOAD=0` (a missing dataset then stops the run with an error, instead of a download attempt), and run `pidsmaker SYSTEM DATASET`.
