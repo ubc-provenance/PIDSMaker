@@ -136,7 +136,7 @@ def test_spec_defaults_and_validation(tmp_path):
 
     for bad in ("datasets: [A]\nsystems: {x: {foo: 1}}\n", "systems: {x: {}}\n",
                 "datasets: [A]\nsystems: {x: {}}\nrun_n_times: 0\n", "datasets: [A]\nsearch: {training.lr: []}\nsystems: [x]\n",
-                "datasets: [A\n"):
+                "datasets: [A\n", "datasets: [A]\nsystems: [x]\nversion: 0\n", "datasets: [A]\nsystems: [x]\nversion: v1\n"):
         with pytest.raises(SpecError):
             load_spec(write_spec(tmp_path, bad, "bad.yml"))
 
@@ -145,6 +145,7 @@ def test_shipped_specs_load():
     spec = load_spec("leaderboard")
     assert len(spec["systems"]) == 18 and len(spec["datasets"]) == 9
     assert spec["systems"]["argus"]["args"] == ["--batching.edge_features=edge_type"]
+    assert spec["version"] == 1
     assert load_spec("example")["systems"]
 
 
@@ -375,6 +376,65 @@ def test_upload_index_and_dry_run(fake):
     assert "CADETS_E3/velox" in readme and "abc1234" in readme
     assert "user/bench" in index_readme([], "user/bench")
     assert not os.path.exists(os.path.join(out, "hf.json"))
+
+
+def test_versioned_leaderboard(fake):
+    """A version puts the page data in <out>/v<n>/, listed in versions.json (latest first), and
+    the weights of each result in the folder v<n>/ of the repository."""
+    from pidsmaker.benchmark.leaderboard import build
+
+    out, _, _, _ = run(fake, write_spec(fake, SPEC), systems=["velox"], datasets=["CADETS_E3"])
+    with open(os.path.join(out, "hf.json"), "w") as f:
+        json.dump({"repo": "user/bench", "revision": "main", "path": "v2", "url": "https://huggingface.co/user/bench",
+                   "models": ["CADETS_E3/velox"]}, f)
+    site = os.path.join(out, "site")
+    for version in (1, 2):
+        data, _ = build(out, site, version=version, log=lambda m: None)
+        assert os.path.exists(os.path.join(site, f"v{version}", "leaderboard.json"))
+    assert not os.path.exists(os.path.join(site, "leaderboard.json"))
+    index = json.load(open(os.path.join(site, "versions.json")))
+    assert index["latest"] == "v2" and [v["id"] for v in index["versions"]] == ["v2", "v1"]
+    assert index["versions"][0]["path"] == "v2/" and index["versions"][0]["status"] == "complete"
+    assert data["meta"]["version"] == "v2"
+    assert data["meta"]["weights_repo"]["url"] == "https://huggingface.co/user/bench/tree/main/v2"
+    e = data["entries"]["velox/CADETS_E3"]
+    assert e["weights"] == "https://huggingface.co/user/bench/tree/main/v2/CADETS_E3/velox"
+    assert "machine" not in e
+    # A spec that is not shipped has no version: the files stay in <out>
+    data, _ = build(out, os.path.join(out, "flat"), log=lambda m: None)
+    assert data["meta"]["version"] is None and os.path.exists(os.path.join(out, "flat", "leaderboard.json"))
+
+
+def test_published_files_have_no_paths_of_the_machines(tmp_path):
+    from pidsmaker.benchmark.upload import scrub, scrub_text
+
+    text = textwrap.dedent("""\
+        database:
+          datasets_dir: /data1/alice/datasets/parquet
+        _task_path: /data1/alice/bench/out/runs/velox__THEIA_E3/artifacts/training/abc/
+        _ground_truth_dir: /home/alice/src/PIDSMaker/ground_truth/orthrus/
+        featurization:
+          pretrained:
+            weights_path: /scratch/alice/spider/weights
+        other: /home/alice/notes.txt
+        relative: config/tuned_baselines/theia_e3/tuned_velox.yml
+        """)
+    out = scrub_text(text)
+    assert "alice" not in out
+    assert "datasets_dir: <datasets_dir>" in out and "weights_path: <weights dir>" in out
+    assert "_task_path: <artifact_dir>/training/abc/" in out
+    assert "_ground_truth_dir: <pidsmaker>/ground_truth/orthrus/" in out
+    assert "other: /home/<user>/notes.txt" in out and "relative: config/tuned_baselines" in out
+    cmd = "pidsmaker pretrained_velox THEIA_E3 --featurization.pretrained.weights_path=/data1/alice/w --tuned"
+    assert scrub_text(cmd) == "pidsmaker pretrained_velox THEIA_E3 --featurization.pretrained.weights_path=<weights dir> --tuned"
+    assert scrub_text(out) == out  # idempotent
+    bundle = tmp_path / "best" / "THEIA_E3" / "velox"
+    bundle.mkdir(parents=True)
+    (bundle / "config.yml").write_text(text)
+    (bundle / "meta.json").write_text(json.dumps({"scores": "/data1/alice/bench/out/runs/j/artifacts/s.parquet"}))
+    scrub(str(tmp_path / "best"), log=lambda m: None)
+    assert "alice" not in (bundle / "config.yml").read_text() and "alice" not in (bundle / "meta.json").read_text()
+    assert json.loads((bundle / "meta.json").read_text())["scores"] == "<artifact_dir>/s.parquet"
 
 
 def test_from_weights_loads_the_featurization_models(tmp_path):

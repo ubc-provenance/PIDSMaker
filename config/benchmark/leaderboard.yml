@@ -31,6 +31,7 @@ metric: adp_score
 tiebreak: discrimination
 run_n_times: 5                  # each config 5 times, ranked by adp_score_mean
 costs: leaderboard_costs.json   # hours per job of the previous runs, to balance --shard
+version: 1                      # v1 of the leaderboard: docs data, Hugging Face folder and W&B tag v1
 
 systems:
   # The fastest first (sweep times of the previous runs), so that most results come early.

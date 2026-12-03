@@ -178,6 +178,8 @@ def cmd_leaderboard(argv):
                     help="Metric that ranks the systems, e.g. adp_score, discrimination, auc, ap, mcc "
                          "(default: the metric that selected the configs, adp_score)")
     ap.add_argument("--gpu", default=None, help="GPU of the runs, shown on the page (default: recorded)")
+    ap.add_argument("--version", type=int, default=None,
+                    help="Version of the leaderboard (default: the `version` of the spec of the jobs, if any): the files go into <out>/v<version>/, listed in <out>/versions.json")
     opts = ap.parse_args(argv)
 
     from pidsmaker.benchmark.leaderboard import build, ranking_table
@@ -185,7 +187,7 @@ def cmd_leaderboard(argv):
     out = opts.out or os.path.join(opts.results, "leaderboard")
     config_dir = opts.config_dir or os.path.join(opts.results, "tuned_baselines")
     data, problems = build(opts.results, out, config_dir=config_dir, datasets=_list(opts.datasets), gpu=opts.gpu,
-                           rank_metric=opts.metric)
+                           rank_metric=opts.metric, version=opts.version or "spec")
     print("\n" + ranking_table(data))
     return 1 if any(p["kind"] == "tuned_mismatch" for p in problems) else 0
 
@@ -212,11 +214,13 @@ def cmd_wandb(argv):
                                              "tags the best and default config of each job, and records their URLs "
                                              "for the leaderboard.")
     ap.add_argument("results", help="Output folder of the benchmark")
+    ap.add_argument("--version", type=int, default=None,
+                    help="Version of the leaderboard (default: the `version` of the spec of the jobs, if any): every run is tagged v<version>")
     opts = ap.parse_args(argv)
 
     from pidsmaker.benchmark.runner import sync_wandb
 
-    sync_wandb(opts.results)
+    sync_wandb(opts.results, version=opts.version or "spec")
     print(f"Rebuild the leaderboard to link the runs: pidsmaker benchmark leaderboard {opts.results}")
     return 0
 
@@ -230,11 +234,14 @@ def cmd_upload(argv):
     ap.add_argument("--private", action="store_true", help="Creates the repository as private")
     ap.add_argument("--revision", default=None, help="Branch to upload to (default: main)")
     ap.add_argument("--dry-run", action="store_true", help="Lists what would be uploaded")
+    ap.add_argument("--version", type=int, default=None,
+                    help="Version of the leaderboard (default: the `version` of the spec of the jobs, if any): the models go into the folder v<version>/ of the repository")
     opts = ap.parse_args(argv)
 
     from pidsmaker.benchmark.upload import upload
 
-    upload(opts.results, opts.repo, private=opts.private, revision=opts.revision, dry_run=opts.dry_run)
+    upload(opts.results, opts.repo, private=opts.private, revision=opts.revision, dry_run=opts.dry_run,
+           version=opts.version or "spec")
     if not opts.dry_run:
         print(f"Rebuild the leaderboard to link the weights: pidsmaker benchmark leaderboard {opts.results}")
     return 0

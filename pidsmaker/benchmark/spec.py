@@ -42,6 +42,9 @@ DEFAULTS = {
     "timeout_h": None,
     # JSON file {job id: estimated hours} (relative to the spec) to balance the shards
     "costs": None,
+    # Version of the leaderboard of the spec (1, 2, ...): its page data, Hugging Face folder and
+    # W&B tag are `v<version>`, so that the results of each version stay available
+    "version": None,
 }
 # Short names of the searched keys in the names of the configs (e.g. lr0.001_h128)
 SHORT = {"training.lr": "lr", "training.node_hid_dim": "h", "training.node_out_dim": "o"}
@@ -114,6 +117,18 @@ def _costs(value, spec_file):
     return {k: float(v) for k, v in costs.items()}
 
 
+def spec_version(jobs):
+    """The `version` of the spec of the jobs of a benchmark (their `spec`): None when it has
+    none, when the jobs come from several specs, or when the spec cannot be read."""
+    names = {j.get("spec") for j in jobs} - {None, ""}
+    if len(names) != 1:
+        return None
+    try:
+        return load_spec(names.pop()).get("version")
+    except (SpecError, OSError):
+        return None
+
+
 def load_spec(name_or_path):
     """The spec as a dict with all the defaults filled in: `systems` maps the id of each system to
     {model, name, family, args, dataset_args, datasets, search}."""
@@ -132,6 +147,9 @@ def load_spec(name_or_path):
     spec["name"] = raw.get("name") or os.path.splitext(os.path.basename(path))[0]
     spec["search"] = _search(spec["search"], "search")
     spec["costs"] = _costs(spec["costs"], path)
+    if spec["version"] is not None and (not isinstance(spec["version"], int) or isinstance(spec["version"], bool)
+                                        or spec["version"] < 1):
+        raise SpecError(f"{path}: version: expected an integer >= 1, got {spec['version']!r}")
     if not isinstance(spec["follow"], dict):
         raise SpecError("follow: expected a mapping {key: key it follows}")
     if not isinstance(spec.get("run_n_times"), int) or spec["run_n_times"] < 1:

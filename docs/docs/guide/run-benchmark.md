@@ -1,11 +1,11 @@
 ---
-title: Run a benchmark
+title: Build a leaderboard
 description: Benchmark PIDSMaker systems on your datasets with `pidsmaker benchmark`, a hyperparameter search per system and dataset, mean and std over seeds, a leaderboard, and the best models published to Hugging Face with their configs, scores and versions.
 ---
 
-# Run a benchmark
+# Build a leaderboard
 
-`pidsmaker benchmark` runs a set of systems on a set of datasets, tunes each of them with a small hyperparameter search, ranks them, and packages the best model of each pair with everything needed to reproduce or reuse it. The [Leaderboard](leaderboard.md) is one such benchmark; this page shows how to run your own, or replay it.
+`pidsmaker benchmark` runs a set of systems on a set of datasets, tunes each of them with a small hyperparameter search, ranks them, and packages the best model of each pair with everything needed to reproduce or reuse it. The [Leaderboard](leaderboard.md) is built this way; this page shows how to build your own, or replay it.
 { .lead }
 
 ## Quick start
@@ -21,17 +21,29 @@ pidsmaker benchmark upload bench/ --repo <user>/<name> # the best models, to Hug
 
 ## How it works
 
-A benchmark is one **job** per system and dataset. A job runs the pipeline once per config of a **coordinate search** over hyperparameters of the system, one key at a time:
+```mermaid
+flowchart LR
+    S(["Spec<br/>systems × datasets"]) --> J["Jobs<br/>one per system and dataset"]
+    J --> C["Search<br/>configs of each job"]
+    C --> B["Best config<br/>bundled in best/"]
+    B --> L(["leaderboard"])
+    B --> U(["upload<br/>Hugging Face"])
+    C --> W(["wandb<br/>W&B runs"])
 
-1. the learning rate `training.lr` at 1×, 0.1× and 10× the default of the system;
-2. at the best learning rate, the width `training.node_hid_dim` at 0.5× and 2× the default (`training.node_out_dim` follows when it equals it by default).
+    classDef stage fill:#e5602a1f,stroke:#e5602a,stroke-width:1.5px;
+    classDef io fill:#5f708022,stroke:#5f7080,stroke-width:1.5px;
+    class J,C,B stage;
+    class S,L,U,W io;
+```
 
-That is five configs per job, sharing their artifacts: the first config builds the graphs and features, the next ones reuse them. The **best config** is the one with the highest `metric` (`adp_score` by default), ties broken by `tiebreak` (discrimination), then by the default config. Each config is evaluated at its best epoch, as in a normal run.
+A benchmark is one **job** per system and dataset. A job runs the pipeline once per config of a **coordinate search** over the hyperparameters of the system, one key at a time. By default, it is the search of the [Leaderboard](leaderboard.md#methodology): `training.lr` at 1×, 0.1× and 10× the default of the system, then, at the best learning rate, `training.node_hid_dim` at 0.5× and 2×. That is five configs per job.
 
-At the end of a job, the best config is **bundled** in `<out>/best/<dataset>/<system>/` (its weights, config, command, scores, score distribution and versions, see [Outputs](#outputs)), and the artifacts of the job are pruned: the models and evaluation outputs are kept, the graphs, features and losses, which can be recomputed, are deleted.
+The configs of a job share their artifacts: the first config runs alone and builds the graphs and features, which the next ones reuse. Then the configs of a stage of the search, which do not depend on each other, run at the same time when `--parallel` leaves slots free. The **best config** has the highest `metric` (`adp_score` by default), ties broken by `tiebreak` (discrimination), then by the default config. Each config is evaluated at its best epoch, as in a normal run.
+
+At the end of a job, the best config is **bundled** in `<out>/best/<dataset>/<system>/` (see [Outputs](#outputs)), and the artifacts of the job are pruned: the models and evaluation outputs are kept, and the graphs, features and losses, which can be recomputed, are deleted.
 
 !!! warning "Scores are optimistic"
-    The best config is selected on the test set, with the attack labels. The tuned scores are an upper bound of what the search achieves without labels, and a single seed per config makes small differences fall within [seed-to-seed variation](../features/instability.md): run several seeds with [`--run_n_times`](#mean-and-std-over-seeds).
+    The best config is selected on the test set, with the attack labels: the tuned scores are an upper bound of what the search achieves without labels. With a single seed per config, small differences fall within [seed-to-seed variation](../features/instability.md): run several seeds with [`--run_n_times`](#mean-and-std-over-seeds).
 
 ## The spec
 
@@ -53,6 +65,7 @@ tiebreak: discrimination
 run_n_times: 1                     # > 1: each config runs N times, ranked by the mean
 timeout_h: 12                      # kills a config running longer (optional)
 costs: costs.json                  # estimated hours per job, to balance --shard (optional)
+version: 1                         # version of the leaderboard (optional, see below)
 
 systems:
   velox: {}                        # a system of PIDSMaker, with its config/velox.yml
@@ -80,6 +93,7 @@ systems:
 | `run_n_times` | 1 | Runs of each config, with different seeds (see below). |
 | `timeout_h` | none | Time limit of one config, in hours. |
 | `costs` | none | JSON file `{"<system>__<dataset>": hours}`, relative to the spec: `--shard` then gives each machine about the same hours instead of every n-th job (a job without a cost counts as the median). |
+| `version` | none | Version of the leaderboard (1, 2, ...): its page data, Hugging Face folder and W&B tag are `v<version>`, so that each version stays available. See [Versions](#versions). |
 
 Per system: `model`, `name`, `family`, `args`, `dataset_args`, `datasets` and `search`, as in the example. Args are the usual [command-line arguments](../reference/cli.md) of `pidsmaker <model> <dataset>`; `${VAR}` is replaced by the environment variable `VAR` (e.g. a machine-specific path), and a system whose variables are not set stops the run, unless it is left out with `--systems`.
 
@@ -92,7 +106,7 @@ pidsmaker benchmark run my_bench.yml --out bench/ --parallel 4 --gpus 0,1
 | Option | Description |
 |---|---|
 | `--out DIR` | Folder of the benchmark. Running the same command again **resumes** it: finished configs are kept, and a job whose plan changed (args, search, metric, number of runs) runs again. |
-| `--parallel N` | Jobs at a time (default 1). Each job is a series of configs, so N jobs use N GPU processes. |
+| `--parallel N` | Configs at a time, one GPU process each (default 1). The configs of one stage of a search are independent, so they run at the same time when slots are free; up to N jobs are in progress. |
 | `--gpus 0,1` | GPUs: job slot *i* uses GPU *i* mod #GPUs (default: all visible GPUs). |
 | `--run_n_times N` | Runs each config N times with different seeds; configs are ranked by the mean of the metric. |
 | `--tuned` | Runs the tuned config of each system (`--tuned`, from `config/tuned_baselines/`) instead of a search. |
@@ -173,7 +187,7 @@ pidsmaker benchmark leaderboard bench/ [--metric auc]
 
 prints the ranking (mean over the datasets, then each dataset) and writes:
 
-- `bench/leaderboard/`: `leaderboard.json` and `configs.json` (the data of the leaderboard page), `leaderboard.csv` (one row per system and dataset), and `figures/` (the score distributions);
+- `bench/leaderboard/` (`bench/leaderboard/v<version>/` with a [version](#versions)): `leaderboard.json` and `configs.json` (the data of the leaderboard page), `leaderboard.csv` (one row per system and dataset), and `figures/` (the score distributions);
 - `bench/tuned_baselines/<dataset>/tuned_<system>.yml`: the best hyperparameters of each search, loaded with `--tuned` once copied to `config/tuned_baselines/` (or written there directly with `--config-dir config/tuned_baselines`).
 
 `--metric` ranks the systems by another metric of their best config (default: the metric that selected the configs). On the page, the **Rank by** menu does the same.
@@ -187,13 +201,17 @@ cd docs && zensical serve
 
 This replaces the data of the leaderboard of the docs in your clone; `git checkout docs/docs/assets/leaderboard` restores it.
 
+### Versions
+
+With a `version` in the spec, each output of the benchmark is kept per version: `leaderboard --out DIR` writes into `DIR/v<version>/` and lists the version in `DIR/versions.json` (the page shows the latest and has a menu for the others), `upload` writes into the folder `v<version>/` of the repository (whose README lists the versions), and `wandb` tags every run with `v<version>`. `--version N` sets another version on these three commands, e.g. to rebuild an earlier one. For a new version of a leaderboard, increase `version` in its spec and run the benchmark into a new folder.
+
 ## Weights & Biases
 
 With `--wandb_project <entity>/<project>`, each config is a run of that project: its per-epoch losses and metrics, evaluation figures, config, and GPU, CPU and memory usage. Runs are named `<job>/<config>` (e.g. `velox__CADETS_E3/lr0.001_h64`), grouped by job, and tagged with the system, the dataset and the spec. They are logged **offline**, in the folder of each config, so that a network or W&B outage does not stop the benchmark; upload them at the end (or as it goes, it can be run again):
 
 ```shell
 pidsmaker benchmark run leaderboard --out bench/ --wandb_project <entity>/<project>
-pidsmaker benchmark wandb bench/            # uploads the runs, tags the best and default configs
+pidsmaker benchmark wandb bench/            # uploads the runs, tags the best and default configs (and the version)
 pidsmaker benchmark leaderboard bench/      # links each result to its run
 ```
 
@@ -208,19 +226,15 @@ pidsmaker benchmark upload bench/ --repo <user>/<name> [--private]
 pidsmaker benchmark leaderboard bench/                     # links each result to its weights
 ```
 
-The upload pushes `bench/best/` to a Hugging Face model repository, created if needed, in one commit: one folder per dataset and system, and a README that lists them. The repository is recorded in `bench/hf.json`, and the leaderboard links each result to its folder.
+The upload pushes `bench/best/` to a Hugging Face model repository, created if needed, in one commit: one folder per dataset and system (in `v<version>/` with a [version](#versions)), and a README that lists them. The text files are published without the paths of the machines: the folders of the artifacts, of PIDSMaker, of the datasets and of the SPIDER weights become `<artifact_dir>`, `<pidsmaker>`, `<datasets_dir>` and `<weights dir>`. The repository is recorded in `bench/hf.json`, and the leaderboard links each result to its folder.
 
-To reuse published weights, download a folder, put its weights where `--from_weights` reads them (`weights/<system>/<dataset>/` in PIDSMaker), and run its command with `--from_weights`: the model is loaded instead of trained, then evaluated.
+To reuse a published bundle, download its folder:
 
 ```shell
 hf download <user>/<name> --include "CADETS_E3/velox/*" --local-dir models/
-mkdir -p weights/velox/CADETS_E3 && cp -r models/CADETS_E3/velox/weights/* weights/velox/CADETS_E3/
-$(cat models/CADETS_E3/velox/command.txt) --from_weights
 ```
 
-`--from_weights` loads the weights of the detector (`state_dict.pkl`, or `submodels.pkl` for ThreaTrace) and the models of the featurization (`weights/featurization/`, e.g. word2vec, fasttext, doc2vec or graph2vec) instead of training them, so the evaluation reproduces the bundled metrics. Run it in a new `--artifact_dir`: with the artifacts of a trained run, the cached results would be reused.
-
-and to analyse the scores:
+Its scores can be analyzed without running anything:
 
 ```python
 import pandas as pd
@@ -229,6 +243,8 @@ edges = pd.read_parquet("models/CADETS_E3/velox/scores/edge_scores.parquet")
 nodes = pd.read_parquet("models/CADETS_E3/velox/scores/node_scores.parquet")
 nodes.sort_values("score", ascending=False).head(20)   # the most anomalous nodes, with their attack
 ```
+
+To evaluate it with its weights instead of training, follow [Evaluate the published weights](leaderboard.md#evaluate-the-published-weights): with a single run per config, the weights are directly in `weights/`, and `--from_weights` is added to the command of `command.txt`. `--from_weights` loads the weights of the detector (`state_dict.pkl`, or `submodels.pkl` for ThreaTrace) and the models of the featurization (`weights/featurization/`, e.g. word2vec, fasttext, doc2vec or graph2vec), so that the evaluation reproduces the bundled metrics.
 
 ## Replay the leaderboard
 
@@ -239,4 +255,11 @@ export PIDSMAKER_SPIDER_WEIGHTS=$PWD/weights/spider
 pidsmaker benchmark run leaderboard --out bench_leaderboard/ --parallel 4
 ```
 
-It is 162 jobs and about 110 GPU-hours on an A100 (the slowest are Jbeil and OCR-APT on OpTC). One system or dataset at a time works too (`--systems kairos --datasets THEIA_E3`), as does the tuned config of every system with several seeds (`--tuned --run_n_times 5`).
+It is 162 jobs, each five configs trained five times: about 1,400 hours of jobs, run 4 at a time per A100, so about two weeks on one GPU or five days on three (the slowest are Jbeil, OCR-APT and Kairos on OpTC and CLEARSCOPE_E5). One system or dataset at a time works too (`--systems kairos --datasets THEIA_E3`), as does the tuned config of every system with several seeds (`--tuned --run_n_times 5`). The header of the spec gives the commands used to run it on three machines and publish it.
+
+The leaderboard page and the tuned configs of the repository are generated from the results of its sweeps, kept in `scripts/leaderboard/results/` (the summary of every job, with the metrics of each config):
+
+```shell
+python scripts/leaderboard/sync_results.py --from /path/to/tuning  # after new sweeps: copies their results into the repo
+python scripts/leaderboard/build_leaderboard.py                    # rebuilds the page data and config/tuned_baselines/
+```

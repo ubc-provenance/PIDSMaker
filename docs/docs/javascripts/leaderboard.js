@@ -1,27 +1,33 @@
 // Leaderboard of docs/docs/guide/leaderboard.md, from the data files written by
 // `pidsmaker benchmark leaderboard` (or scripts/leaderboard/build_leaderboard.py) into
-// docs/docs/assets/leaderboard/. Every
-// `.pm-ladder` element is filled once per page; with the instant navigation of the site, pages
-// are swapped without reloading this script, so it re-runs on each page (document$).
+// docs/docs/assets/leaderboard/: one folder per version of the leaderboard (v1/, v2/, ...),
+// listed in versions.json; the latest is shown unless the URL asks for another (?version=v1).
+// Every `.pm-ladder` element is filled once per page; with the instant navigation of the site,
+// pages are swapped without reloading this script, so it re-runs on each page (document$).
 (function () {
   "use strict";
 
   const SCRIPT = document.currentScript && document.currentScript.src;
   const BASE = new URL("../assets/leaderboard/", SCRIPT || window.location.href);
-  let dataPromise = null;
-  let configsPromise = null;
+  let DATA_BASE = BASE; // folder of the data of the version shown
+  const cache = {};
 
-  const fetchJSON = (name) =>
-    fetch(new URL(name, BASE)).then((r) => {
+  const fetchJSON = (name, base = DATA_BASE) =>
+    fetch(new URL(name, base)).then((r) => {
       if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
       return r.json();
     });
-  const getData = () => (dataPromise = dataPromise || fetchJSON("leaderboard.json"));
-  const getConfigs = () =>
-    (configsPromise = configsPromise || fetchJSON("configs.json").catch((e) => {
-      configsPromise = null;
+  const cached = (name, base = DATA_BASE) => {
+    const key = new URL(name, base).href;
+    return (cache[key] = cache[key] || fetchJSON(name, base).catch((e) => {
+      delete cache[key];
       throw e;
     }));
+  };
+  // The index of the versions; null for the data of an unversioned leaderboard
+  const getVersions = () => cached("versions.json", BASE).catch(() => null);
+  const getData = () => cached("leaderboard.json");
+  const getConfigs = () => cached("configs.json");
 
   // ------------------------------------------------------------------ helpers
 
@@ -62,19 +68,18 @@
   const fmtMin = (v) => (isNum(v) ? (v >= 60 ? `${Math.floor(v / 60)} h ${String(Math.round(v % 60)).padStart(2, "0")}` : `${v.toFixed(1)} min`) : "–");
   const pct = (v) => (isNum(v) ? `${Math.round(v * 100)}%` : "–");
 
-  // Short name of a dataset, for narrow screens: CLEARSCOPE_E3 -> CLS_E3
-  const SHORT = { CADETS: "CAD", THEIA: "THE", CLEARSCOPE: "CLS", ATLASV2: "ATL", optc: "OpTC" };
-  function shortDs(d) {
+  // Two-line header of a dataset column: CADETS / E3. In the narrow columns of the mean ladder,
+  // CLEARSCOPE is written CLEARS (the tooltip of the column gives the full name).
+  const ABBR = { CLEARSCOPE: "CLEARS" };
+  function dsLabel(d, abbreviate) {
     const i = d.lastIndexOf("_");
-    return i > 0 ? `${SHORT[d.slice(0, i)] || d.slice(0, i)}_${d.slice(i + 1)}` : d;
+    const name = i > 0 ? d.slice(0, i) : d;
+    return h("span", { class: "pm-lb-dslabel" },
+      h("span", { text: (abbreviate && ABBR[name]) || name }), i > 0 ? h("small", { text: d.slice(i + 1) }) : null);
   }
 
-  // Two-line header of a dataset column: CADETS / E3
-  function dsLabel(d) {
-    const i = d.lastIndexOf("_");
-    return h("span", { class: "pm-lb-dslabel", title: d },
-      h("span", { text: i > 0 ? d.slice(0, i) : d }), i > 0 ? h("small", { text: d.slice(i + 1) }) : null);
-  }
+  // Collection of a dataset, for the group labels above the dataset columns
+  const dsGroup = (d) => (/^optc/i.test(d) ? "DARPA OpTC" : /^atlas/i.test(d) ? "ATLASv2" : /_E[0-9]$/.test(d) ? "DARPA TC" : "Other");
 
   const ICON = {
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
@@ -321,6 +326,17 @@
         href ? h("a", { href, class: "pm-lb-meta__value", text: value, target: "_blank", rel: "noopener" })
           : h("span", { class: "pm-lb-meta__value", text: value }));
     const progress = model.total ? model.finished / model.total : 0;
+    // Version of the leaderboard: a menu when there are several
+    const ver = model.version;
+    const verText = (v) => `${v.id}${v.status === "in progress" ? " · in progress" : ""}${v.id === model.versions[0].id ? " (latest)" : ""}`;
+    const versionItem = !ver ? null : model.versions.length > 1
+      ? h("label", { class: "pm-lb-meta__item pm-lb-meta__item--version", "data-tip": "Version of the leaderboard\nThe results of a complete version do not change" },
+        icon("clock"), h("span", { class: "pm-lb-meta__label", text: "Version" }),
+        h("select", { class: "pm-lb-version", "aria-label": "Version of the leaderboard", onchange: (ev) => model.switchVersion(ev.target.value) },
+          model.versions.map((v) => h("option", { value: v.id, text: verText(v), selected: v.id === ver.id }))))
+      : h("div", { class: "pm-lb-meta__item pm-lb-meta__item--version", "data-tip": `Version of the leaderboard\n${ver.status === "in progress" ? "In progress: results are added as the sweeps finish" : "Complete: its results do not change"}` },
+        icon("clock"), h("span", { class: "pm-lb-meta__label", text: "Version" }),
+        h("span", { class: "pm-lb-meta__value", text: verText(ver) }));
     // The environment of the runs is folded behind a toggle, so that the ladder comes first
     const envItems = [
       metaItem("tag", "PIDSMaker", meta.pidsmaker || "–"),
@@ -340,6 +356,7 @@
       },
     }, icon("chip"), h("span", { class: "pm-lb-meta__value", text: "Environment" }), icon("chevron", "pm-lb-meta__chev"));
     root.appendChild(h("div", { class: "pm-lb-meta" },
+      versionItem,
       metaItem("calendar", "Results", meta.last_result || meta.generated || "–"),
       meta.weights_repo ? metaItem("tag", "Weights", meta.weights_repo.repo, meta.weights_repo.url) : null,
       meta.wandb ? metaItem("graph", "W&B", meta.wandb.project, meta.wandb.url) : null,
@@ -350,21 +367,8 @@
         h("span", { class: "pm-lb-meta__value", text: `${model.finished}/${model.total}` }),
         h("span", { class: "pm-lb-meta__bar" }, h("span", { style: { width: `${(progress * 100).toFixed(1)}%` } })))));
 
-    // Tabs: the mean over all datasets (default), then one ladder per dataset
-    const tabs = h("div", { class: "pm-lb-dstabs", role: "tablist", "aria-label": "Ladder" });
+    // The mean ladder opens first; its dataset columns open the ladder of each dataset
     const nDone = (d) => model.rows.filter((r) => r.cells[d] && r.cells[d].status === "done").length;
-    tabs.appendChild(h("button", {
-      type: "button", role: "tab", class: "pm-lb-dstab pm-lb-dstab--mean", "data-ds": MEAN,
-      "aria-selected": "true", title: `Mean over the ${N} datasets`, onclick: () => selectDs(MEAN),
-    }, h("span", { class: "pm-lb-dslabel" }, h("span", { text: "All datasets" }), h("small", { text: "mean" }))));
-    tabs.appendChild(h("span", { class: "pm-lb-dstabs__sep", "aria-hidden": "true" }));
-    for (const d of model.datasets) {
-      tabs.appendChild(h("button", {
-        type: "button", role: "tab", class: "pm-lb-dstab", "data-ds": d, "aria-selected": "false", title: d,
-        onclick: () => selectDs(d),
-      }, dsLabel(d), h("span", { class: "pm-lb-dstab__n", "data-tip": `${d}\n${nDone(d)} system${nDone(d) === 1 ? "" : "s"} with results`, text: nDone(d) })));
-    }
-    root.appendChild(h("div", { class: "pm-lb-dstabs-wrap" }, tabs));
 
     // Controls
     const seg = (name, options, get, set) => h("div", { class: "pm-lb-seg", role: "radiogroup", "aria-label": name },
@@ -396,10 +400,10 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
 
     function selectDs(d) {
       state.ds = d;
-      tabs.querySelectorAll(".pm-lb-dstab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.ds === d)));
-      const t = tabs.querySelector(`[data-ds="${d}"]`);
-      if (t && t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "nearest" });
       draw();
+      // Back to the top of the ladder when it was opened from further down
+      const top = board.getBoundingClientRect().top;
+      if (top < 0) window.scrollTo({ top: window.scrollY + top - 80, behavior: "smooth" });
     }
 
     const rankCell = (rank, medal, provisional, tipText) => h("span", { class: "pm-lb-lrow__rank" }, medal
@@ -423,18 +427,12 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
     });
 
     function hpInline(e) {
-      const chip = (label, p) => {
-        const changed = p && String(p.default) !== String(p.tuned);
-        return h("span", { class: `pm-lb-hpi${changed ? " is-changed" : ""}`, "data-tip": p ? `${label}\n${changed ? `default ${fmtHp(p.default)} → ${fmtHp(p.tuned)}` : "default value"}` : null },
-          h("span", { class: "pm-lb-hpi__k", text: label }), h("span", { class: "pm-lb-hpi__v", text: p ? fmtHp(p.tuned) : "–" }));
-      };
+      const chip = (label, value, tipText) => h("span", { class: "pm-lb-hpi", "data-tip": tipText || null },
+        h("span", { class: "pm-lb-hpi__k", text: label }), h("span", { class: "pm-lb-hpi__v", text: value }));
       const hid = e.hp.node_hid_dim, out = e.hp.node_out_dim;
-      const width = h("span", { class: `pm-lb-hpi${String(hid.default) !== String(hid.tuned) || String(out.default) !== String(out.tuned) ? " is-changed" : ""}`,
-        "data-tip": `node_hid_dim / node_out_dim\ndefault ${fmtHp(hid.default)} / ${fmtHp(out.default)}` },
-        h("span", { class: "pm-lb-hpi__k", text: "hid/out" }), h("span", { class: "pm-lb-hpi__v", text: `${fmtHp(hid.tuned)}/${fmtHp(out.tuned)}` }));
       return [
-        chip("lr", e.hp.lr), width,
-        e.hp.num_epochs && String(e.hp.num_epochs.default) !== String(e.hp.num_epochs.tuned) ? chip("epochs", e.hp.num_epochs) : null,
+        chip("lr", e.hp.lr ? fmtHp(e.hp.lr.tuned) : "–"),
+        chip("hid/out", `${fmtHp(hid && hid.tuned)}/${fmtHp(out && out.tuned)}`, "node_hid_dim / node_out_dim"),
         !e.tuned ? h("span", { class: "pm-lb-keptchip", "data-tip": `Not tuned\n${untunedWhat(e.system)}`, text: untunedShort(e.system) })
           : e.default_kept ? h("span", { class: "pm-lb-keptchip", "data-tip": "Default kept\nNo config of the sweep beat the default", text: "default kept" }) : null,
       ];
@@ -480,8 +478,8 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
         }
         return h("span", {
           class: `pm-lb-strip__cell pm-lb-heat--score${v > 0.55 ? " is-hi" : ""}`, style: { "--t": Math.max(0, Math.min(1, v)).toFixed(3) },
-          "data-tip": `${r.name} · ${d}\n${mlabel(RANK)} ${f3(v)}${rk ? `\nrank ${rk.rank} of ${rk.of} on ${d}` : ""}\nClick for the ladder of ${d}`,
-          onclick: (ev) => { ev.stopPropagation(); selectDs(d); },
+          "data-tip": `${r.name} · ${d}\n${mlabel(RANK)} ${f3(v)}${rk ? `\nrank ${rk.rank} of ${rk.of} on ${d}` : ""}\nClick for the details of ${r.name} on ${d}`,
+          onclick: (ev) => { ev.stopPropagation(); openDetail(root, model, r, d, true); },
         }, h("span", { text: f2(v) }), rk && rk.rank <= 3 && rk.of > 1 ? h("i", { class: `pm-lb-dot pm-lb-dot--${rk.rank}` }) : null);
       }));
       return h("li", rowAttrs(`${x.complete ? "Rank" : "Provisional rank"} ${x.rank}: ${r.name}, mean ${mlabel(RANK)} ${f3(x.v)} over ${x.count} of ${N} datasets`, open,
@@ -525,10 +523,21 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
           h("span", {}, h("i", { class: "pm-lb-strip__cell is-pending pm-lb-key__cell" }), " no result yet"))));
       const list = h("ol", { class: "pm-lb-ladder pm-lb-ladder--mean" });
       if (all.length) {
-        list.appendChild(h("li", { class: "pm-lb-lrow pm-lb-lrow--mean pm-lb-lrow--head", "aria-hidden": "true" },
-          h("span", { class: "pm-lb-lrow__sub" }, h("span", { class: "pm-lb-strip" },
-            model.datasets.map((d) => h("button", { type: "button", tabindex: "-1", class: "pm-lb-strip__label", title: `Ladder of ${d}`, onclick: () => selectDs(d) },
-              h("span", { class: "is-long" }, dsLabel(d)), h("span", { class: "is-short" }, dsLabel(shortDs(d)))))))));
+        // Column headers: one column per dataset, under the label of its collection (DARPA TC,
+        // DARPA OpTC, ATLASv2); a click opens the ladder of the dataset
+        const groups = [];
+        for (const d of model.datasets) {
+          const g = dsGroup(d), last = groups[groups.length - 1];
+          if (last && last.name === g) last.n++;
+          else groups.push({ name: g, n: 1 });
+        }
+        list.appendChild(h("li", { class: "pm-lb-lrow pm-lb-lrow--mean pm-lb-lrow--head" },
+          h("span", { class: "pm-lb-lrow__sub pm-lb-colhead__ds" },
+            h("span", { class: "pm-lb-strip pm-lb-strip--groups" }, groups.map((g) =>
+              h("span", { class: `pm-lb-strip__group${g.n === 1 ? " is-single" : ""}`, style: { gridColumn: `span ${g.n}` }, title: g.name, text: g.name }))),
+            h("span", { class: "pm-lb-strip pm-lb-strip--labels" },
+              model.datasets.map((d) => h("button", { type: "button", class: "pm-lb-strip__label", "aria-label": `Ladder of ${d}`, "data-tip": `${d}\n${nDone(d)} system${nDone(d) === 1 ? "" : "s"} with results · click for its ladder`, onclick: () => selectDs(d) },
+                dsLabel(d, true)))))));
       } else list.appendChild(h("li", { class: "pm-lb-empty", text: "No finished sweep yet." }));
       const divider = (strong, text) => h("li", { class: "pm-lb-ldivider" }, h("strong", { text: strong }), h("span", { text }));
       if (complete.length) {
@@ -544,14 +553,21 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
       const box = restBox(rest, "No results yet");
       if (box) board.appendChild(box);
       caption.replaceChildren(
-        h("span", { text: `Mean of the ${mode === "tuned" ? "best-config" : "default-config"} ${mlabel(RANK)} over the ${N} datasets${RANK !== selectMetric && mode === "tuned" ? ` (the best config of each sweep is the one with the highest ${mlabel(selectMetric)})` : ""}. Systems with all ${N} come first; the others follow by their mean so far, with their coverage. Each cell is the ${mlabel(RANK)} on one dataset: click it for that dataset's ladder, or click a system for its details.` }));
+        h("span", { text: `Mean of the ${mode === "tuned" ? "best-config" : "default-config"} ${mlabel(RANK)} over the ${N} datasets${RANK !== selectMetric && mode === "tuned" ? ` (the best config of each sweep is the one with the highest ${mlabel(selectMetric)})` : ""}. Systems with all ${N} come first; the others follow by their mean so far, with their coverage. Each cell is the ${mlabel(RANK)} of the system on one dataset: click it for the details of that run, or click a dataset name for its ladder.` }));
     }
 
     function drawDataset(d, mode) {
       const { scored, rest } = datasetLadder(model, d, mode, state.family);
+      const pick = h("select", { class: "pm-lb-metric__select", "aria-label": "Dataset", onchange: (ev) => selectDs(ev.target.value) },
+        model.datasets.map((x) => h("option", { value: x, text: `${x} (${nDone(x)})` })));
+      pick.value = d;
       board.appendChild(h("div", { class: "pm-lb-board__head" },
+        h("button", { type: "button", class: "pm-lb-back", title: `Mean over the ${N} datasets`, onclick: () => selectDs(MEAN) },
+          icon("arrow"), "All datasets"),
         h("h3", { text: d }),
-        h("span", { class: "pm-lb-hint", text: `${scored.length} system${scored.length === 1 ? "" : "s"} with results · ${MODES[mode].title.toLowerCase()}` })));
+        h("span", { class: "pm-lb-hint", text: `${scored.length} system${scored.length === 1 ? "" : "s"} with results · ${MODES[mode].title.toLowerCase()}` }),
+        h("label", { class: "pm-lb-metric pm-lb-dspick", "data-tip": "Dataset\nThe number of systems with results is in brackets" },
+          h("span", { text: "Dataset" }), pick)));
       const list = h("ol", { class: "pm-lb-ladder" });
       if (!scored.length) list.appendChild(h("li", { class: "pm-lb-empty", text: "No finished sweep on this dataset yet." }));
       scored.forEach((x) => list.appendChild(ladderRow(x, mode)));
@@ -573,7 +589,8 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
 
   // ------------------------------------------------------------------ detail panel
 
-  function openDetail(root, model, row, first) {
+  // `first`: the dataset shown first; `toRun`: scroll to its run (from a cell of the mean ladder)
+  function openDetail(root, model, row, first, toRun) {
     const old = root.querySelector("dialog.pm-lb-dialog");
     if (old) old.remove();
     hideTip();
@@ -632,13 +649,7 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
       }
       const hpCell = (k) => {
         const p = e.hp[k];
-        if (!p) return h("td", { text: "–" });
-        const same = String(p.default) === String(p.tuned);
-        if (same) return h("td", { class: "pm-lb-hp__same" }, h("span", { text: fmtHp(p.tuned) }));
-        return h("td", { class: "pm-lb-hp__changed" },
-          h("span", { class: "pm-lb-hp__from", text: fmtHp(p.default) }), icon("arrow", "pm-lb-hp__arrow"),
-          h("span", { class: "pm-lb-hp__to", text: fmtHp(p.tuned) }),
-          isNum(p.default) && isNum(p.tuned) && p.default ? h("span", { class: "pm-lb-hp__x", text: `×${+(p.tuned / p.default).toPrecision(2)}` }) : null);
+        return h("td", { class: "pm-lb-hp__val" }, h("span", { text: p ? fmtHp(p.tuned) : "–" }));
       };
       const df = e.default_metrics || {};
       const tr = h("tr", {
@@ -666,8 +677,8 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
 
     const search = model.data.search || {};
     const hpNote = row.tuned
-      ? `Search: ${search.description || "lr ×0.1, ×1 and ×10 of the default, then node_hid_dim ×0.5 and ×2 at the best lr"} (node_out_dim follows when it equals node_hid_dim by default)${search.metric && search.metric !== "adp_score" ? `, best by ${mlabel(search.metric)}` : ""}${search.n_runs > 1 ? `, each config run ${search.n_runs} times (mean ± std)` : ""}. Struck-through values are the defaults; “default kept” marks the datasets where no config beat the default.`
-      : isSpider(row.id) ? "Not tuned: one run per dataset with the hyperparameters of the SPIDER paper. The arrows compare them with the defaults of config/pretrained/pretrained_velox.yml."
+      ? `Search: ${search.description || "lr ×0.1, ×1 and ×10 of the default, then node_hid_dim ×0.5 and ×2 at the best lr"} (node_out_dim follows when it equals node_hid_dim by default)${search.metric && search.metric !== "adp_score" ? `, best by ${mlabel(search.metric)}` : ""}${search.n_runs > 1 ? `, each config run ${search.n_runs} times (mean ± std)` : ""}. The values are those of the best config; “default kept” marks the datasets where no config beat the default.`
+      : isSpider(row.id) ? "Not tuned: one run per dataset with the hyperparameters of the SPIDER paper."
         : "Not tuned: one config per dataset, with the args of the benchmark.";
 
     // Per-dataset panel
@@ -690,17 +701,17 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
       const b = e.best_metrics, df = e.default_metrics || {};
       const tile = (label, key, fmt, opts = {}) => h("div", { class: `pm-lb-tile${opts.big ? " pm-lb-tile--big" : ""}` },
         h("span", { class: "pm-lb-tile__l", text: label }),
-        h("span", { class: "pm-lb-tile__v", text: fmt(b[key]) }),
-        e.tuned && !e.default_kept ? h("span", { class: "pm-lb-tile__d", text: `default ${fmt(df[key])}` }) : h("span", { class: "pm-lb-tile__d", text: opts.note || " " }));
+        h("span", { class: "pm-lb-tile__v", text: fmt(b[key], b) }),
+        e.tuned && !e.default_kept ? h("span", { class: "pm-lb-tile__d", text: `default ${fmt(df[key], df)}` }) : h("span", { class: "pm-lb-tile__d", text: opts.note || " " }));
       const tiles = h("div", { class: "pm-lb-tiles" },
-        tile("adp_score", "adp_score", (v) => (fstd(b.adp_score_std) ? `${f3(v)} ${fstd(b.adp_score_std)}` : f3(v)),
+        tile("adp_score", "adp_score", (v, m) => (fstd(m.adp_score_std) ? `${f3(v)} ${fstd(m.adp_score_std)}` : f3(v)),
           { big: true, note: e.n_runs > 1 ? `mean of ${e.n_runs} runs` : undefined }),
         tile("Discrimination", "discrimination", f3),
         tile("AUC", "auc", f3),
         tile("AP", "ap", f3),
         tile("MCC", "mcc", f3),
         tile("Attacks detected", "percent_detected_attacks", pct),
-        tile("TP / FP", "tp", () => `${fmtInt(b.tp)} / ${fmtInt(b.fp)}`),
+        tile("TP / FP", "tp", (v, m) => `${fmtInt(m.tp)} / ${fmtInt(m.fp)}`),
         tile("Best epoch", "epoch", (v) => (isNum(v) ? String(v) : "–")),
         tile("Wall time", "wall_min", fmtMin, { note: e.tuned ? "of this config" : "of the run" }));
 
@@ -747,7 +758,7 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
           h("h4", { text: "Score distribution of the best config" }),
           h("p", { class: "pm-lb-hint", text: `Anomaly scores of the test ${e.dataset} items at the best epoch, min-max normalized, on a log scale: benign in gray, each attack in color, with a tick under the axis per malicious item. The dashed line is the detection threshold.` }),
           holder);
-        fetch(new URL(e.figure, BASE)).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then((text) => {
+        fetch(new URL(e.figure, DATA_BASE)).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then((text) => {
           if (current !== e.dataset) return;
           const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
           if (svg.nodeName.toLowerCase() !== "svg") throw new Error("not an SVG");
@@ -799,17 +810,42 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
     else dlg.setAttribute("open", "");
     if (current) select(current);
     dlg.querySelector(".pm-lb-dlg__close").focus({ preventScroll: true });
+    const box = dlg.querySelector(".pm-lb-dsbox");
+    if (toRun && box && current === first) box.scrollIntoView({ block: "start" });
   }
 
   // ------------------------------------------------------------------ init
 
+  // Shows a version of the leaderboard in `root`: `wanted` (e.g. "v1"), else the one of the URL
+  // (?version=v1), else the latest
+  function load(root, wanted) {
+    getVersions().then((index) => {
+      const list = (index && index.versions) || [];
+      const want = wanted || new URLSearchParams(window.location.search).get("version");
+      const version = list.find((v) => v.id === want) || list.find((v) => v.id === index.latest) || list[0] || null;
+      DATA_BASE = version ? new URL(version.path, BASE) : BASE;
+      return getData().then((data) => {
+        const model = buildModel(data);
+        model.version = version;
+        model.versions = list;
+        model.switchVersion = (id) => {
+          const url = new URL(window.location.href);
+          if (id === index.latest) url.searchParams.delete("version");
+          else url.searchParams.set("version", id);
+          window.history.replaceState(window.history.state, "", url);
+          load(root, id);
+        };
+        render(root, model);
+      });
+    }).catch((err) => {
+      root.replaceChildren(h("p", { class: "pm-lb-error", text: `The leaderboard could not be loaded (${err.message}).` }));
+    });
+  }
+
   function init() {
     document.querySelectorAll(".pm-ladder:not([data-ready])").forEach((root) => {
       root.setAttribute("data-ready", "");
-      getData().then((data) => render(root, buildModel(data))).catch((err) => {
-        root.replaceChildren(h("p", { class: "pm-lb-error", text: `The leaderboard could not be loaded (${err.message}).` }));
-        dataPromise = null;
-      });
+      load(root);
     });
   }
 

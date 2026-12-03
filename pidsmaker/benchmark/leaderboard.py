@@ -17,7 +17,8 @@ The results folder has:
 Nothing is run: the config of each run is resolved with PIDSMaker's own config code
 (`get_yml_cfg`), from the args of the run.
 
-Writes into `--out`:
+Writes into `--out` (into `--out`/v<version>/ when the spec of the jobs has a `version`, listed with
+the other versions in `--out`/versions.json):
 - leaderboard.json: everything the page shows but the configs;
 - configs.json: the resolved config of each best run (YAML text), loaded when a system is opened;
 - leaderboard.csv: one row per system and dataset;
@@ -41,6 +42,7 @@ import warnings
 import yaml
 
 from pidsmaker.benchmark.runner import run_n_times_args
+from pidsmaker.benchmark.spec import spec_version
 from pidsmaker.config.pipeline import ROOT_PROJECT_PATH
 
 REPO = os.path.abspath(str(ROOT_PROJECT_PATH))
@@ -354,26 +356,59 @@ def metadata(results, jobs, state, summaries, gpu):
         ends.append(end)
     last = max(ends) if ends else None
     hf = os.path.join(results, "hf.json")
+    hf = json.load(open(hf)) if os.path.exists(hf) else None
+    if hf and hf.get("path"):  # the folder of this version in the repository
+        hf = {**hf, "url": f"{hf['url']}/tree/{hf.get('revision', 'main')}/{hf['path']}"}
     return {
         "pidsmaker": env["pidsmaker"], "commit": codes[-1] if codes else None, "commits": codes,
         "torch": env["torch"], "cuda": env["cuda"], "pyg": env["pyg"], "python": env["python"],
         "gpu": gpu or env.get("gpu"), "last_result": last and dt.datetime.fromtimestamp(last).strftime("%Y-%m-%d"),
         "generated": dt.date.today().isoformat(),
         "repo": "https://github.com/ubc-provenance/PIDSMaker",
-        "weights_repo": json.load(open(hf)) if os.path.exists(hf) else None,
+        "weights_repo": hf,
     }
 
 
 # --------------------------------------------------------------------------------------------
 
 
+def write_versions(root, version, data, log=print):
+    """Adds or updates `v<version>` in <root>/versions.json, the index of the versions of a
+    leaderboard read by the page (the latest is shown by default)."""
+    path = os.path.join(root, "versions.json")
+    index = json.load(open(path)) if os.path.exists(path) else {"versions": []}
+    meta, entries = data["meta"], data["entries"].values()
+    vid = f"v{version}"
+    item = {
+        "id": vid, "version": version, "path": f"{vid}/",
+        "status": "in progress" if any(e["status"] in ("running", "pending") for e in entries) else "complete",
+        "last_result": meta.get("last_result"), "generated": meta.get("generated"),
+        "pidsmaker": meta.get("pidsmaker"), "commit": meta.get("commit"),
+        "datasets": len(data["datasets"]), "systems": len(data["systems"]),
+        "results": sum(e["status"] == "done" for e in entries),
+    }
+    index["versions"] = sorted([v for v in index["versions"] if v["id"] != vid] + [item],
+                               key=lambda v: v["version"], reverse=True)
+    index["latest"] = index["versions"][0]["id"]
+    with open(path, "w") as f:
+        json.dump(index, f, indent=1)
+    log(f"Wrote {path} ({len(index['versions'])} version(s), latest {index['latest']})")
+
+
 def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pidsmaker benchmark leaderboard",
-          rank_metric=None, log=print):
+          rank_metric=None, version="spec", log=print):
     """Builds the leaderboard of a results folder into `out` (and the tuned configs into
     `config_dir`, unless None). The systems are ranked by `rank_metric` of their best config
-    (default: the metric that selected the configs, adp_score). Returns (data, problems)."""
+    (default: the metric that selected the configs, adp_score). With a `version` (by default,
+    the `version` of the spec of the jobs), the files go into `out`/v<version>/ and the version
+    is listed in `out`/versions.json. Returns (data, problems)."""
     results = os.path.abspath(results)
     jobs, state, summaries = load_results(results)
+    if version == "spec":
+        version = spec_version(jobs)
+    root = out
+    if version:
+        out = os.path.join(root, f"v{version}")
     select_metric = next((j.get("metric") for j in jobs if j.get("metric")), "adp_score")
     rank_metric = rank_metric or select_metric
     metrics = list(dict.fromkeys(METRICS + [select_metric, rank_metric]))
@@ -397,6 +432,14 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
     def rel(path):
         path = os.path.abspath(path)
         return os.path.relpath(path, REPO) if path.startswith(REPO + os.sep) else path
+
+    def tuned_rel(path):
+        """Path of a tuned config on the page: where `--tuned` loads it from, also when the
+        configs are written elsewhere (never an absolute path of this machine)."""
+        path = os.path.abspath(path)
+        if path.startswith(REPO + os.sep):
+            return os.path.relpath(path, REPO)
+        return os.path.join("config", "tuned_baselines", os.path.relpath(path, os.path.abspath(config_dir)))
 
     # SPIDER hyperparameters of the legacy sweeps do not depend on the results: their tuned files
     # are written for all datasets, from jobs.json
@@ -449,7 +492,7 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
             # Runs that finished without an adp_score (e.g. time-window evaluation), or that failed
             no_adp = any(c["ok"] for c in cfgs)
             entries[key] = {"system": bid, "dataset": ds, "status": "no_adp" if no_adp else "failed",
-                            "job": jid, "configs": cfgs, "machine": s.get("machine")}
+                            "job": jid, "configs": cfgs}
             problem("no_score", jid, f"the runs finished without an {select_metric}" if no_adp
                     else "every config failed")
             continue
@@ -542,7 +585,7 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
         for a in weights_args:
             text = text.replace(a[len(WEIGHTS_ARG):].rstrip("/"), WEIGHTS_PLACEHOLDER)
         tuned_yml = open(path).read() if path and os.path.exists(path) else None
-        configs[key] = {"effective": text, "tuned_file": tuned_yml, "tuned_path": rel(path) if path else None}
+        configs[key] = {"effective": text, "tuned_file": tuned_yml, "tuned_path": tuned_rel(path) if path else None}
 
         # Score distribution and weights of the best config (bundled by the runner)
         figure, weights = None, None
@@ -552,14 +595,14 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
             os.makedirs(os.path.join(out, "figures", bid), exist_ok=True)
             shutil.copy2(os.path.join(bundle, "distribution.svg"), os.path.join(out, figure))
         if hf and f"{ds}/{bid}" in hf.get("models", []):
-            weights = f"{hf['url']}/tree/{hf.get('revision', 'main')}/{ds}/{bid}"
+            weights = f"{hf['url']}/tree/{hf.get('revision', 'main')}/{hf['path'] + '/' if hf.get('path') else ''}{ds}/{bid}"
 
         weights_ph = [f"{WEIGHTS_ARG}{WEIGHTS_PLACEHOLDER}" for _ in weights_args]
         explicit = [a for a in best_args if not a.startswith(WEIGHTS_ARG)] + weights_ph
         run_n = run_n_times_args(n_runs)
         entries[key] = {
             "system": bid, "dataset": ds, "status": "done", "job": jid, "model": model,
-            "machine": s.get("machine"), "code": job["code"], "best": best["name"],
+            "code": job["code"], "best": best["name"],
             "default": s["default"], "default_kept": best["name"] == s["default"],
             "tuned": tuned_job, "best_metrics": best, "default_metrics": default,
             "gain": round(best["adp_score"] - default["adp_score"], 4) if default and default["adp_score"] is not None else None,
@@ -605,6 +648,7 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
                         "tuned": (bid != SPIDER) if legacy else j.get("tuned", True), "no_adp": no_adp})
 
     meta = metadata(results, jobs, state, summaries, gpu)
+    meta["version"] = f"v{version}" if version else None
     if meta.get("weights_repo") is None:
         del meta["weights_repo"]
     if wb.get("url"):
@@ -664,6 +708,8 @@ def build(results, out, config_dir=None, datasets=None, gpu=None, generator="pid
         f"{sum(e['status'] == 'no_adp' for e in entries.values())} without adp_score)")
     log(f"Wrote {rel(out)}/{{leaderboard.json,configs.json,leaderboard.csv}}"
         + (f" and {sum(1 for e in done if e.get('figure'))} figures" if any(e.get("figure") for e in done) else ""))
+    if version:
+        write_versions(root, version, data, log=log)
     if written:
         log(f"Wrote {len(written)} tuned configs:")
         for p in written:

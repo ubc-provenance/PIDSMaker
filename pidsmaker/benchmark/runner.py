@@ -923,13 +923,19 @@ def _local_wandb_summary(cfg_dir, run_id):
     return {k: v for k, v in (summary or {}).items() if not k.startswith("_")}
 
 
-def sync_wandb(out, log=print):
+def sync_wandb(out, version="spec", log=print):
     """Uploads the W&B runs of a benchmark logged offline (`wandb sync`), tags the best and default
-    config of each job (`best`, `default`), and writes <out>/wandb.json: the project and the
-    URL of each run, used by the leaderboard. Only the run of the attempt that produced the
-    result of each config is uploaded (not those of interrupted attempts). Can be run again."""
+    config of each job (`best`, `default`) and, with a version (by default, the `version` of the
+    spec of the jobs), every run with `v<version>`, and writes <out>/wandb.json: the project and
+    the URL of each run, used by the leaderboard. Only the run of the attempt that produced the
+    result of each config is uploaded (not those of interrupted attempts). Can be run again: the
+    tags already set are recorded in <config folder>/wandb_tags.json."""
 
     jobs = _read_json(os.path.join(out, "jobs.json")) or []
+    if version == "spec":
+        from pidsmaker.benchmark.spec import spec_version
+
+        version = spec_version(jobs)
     record = {"runs": {}}
     api = None
     synced = tagged = 0
@@ -966,7 +972,11 @@ def sync_wandb(out, log=print):
             record["runs"].setdefault(job["id"], {})[info["name"]] = url
             want = {t for t, c in (("best", (s or {}).get("best")), ("default", (s or {}).get("default")))
                     if c == info["name"]}
-            if want:
+            if version:
+                want.add(f"v{version}")
+            marker = os.path.join(cfg_dir, "wandb_tags.json")
+            done = set((_read_json(marker) or {}).get(w["id"], []))
+            if want and not want <= done:
                 try:
                     run = api.run(path)
                     # `run.update()` also writes the summary: right after a sync, the server may
@@ -979,6 +989,7 @@ def sync_wandb(out, log=print):
                         run.tags = sorted(set(run.tags) | want)
                         run.update()
                         tagged += 1
+                    _write_json(marker, {w["id"]: sorted(want | done)})
                 except Exception as e:  # noqa: BLE001
                     log(f"  {job['id']}/{info['name']}: could not tag the run: {e!r}")
     _write_json(os.path.join(out, "wandb.json"), record)
