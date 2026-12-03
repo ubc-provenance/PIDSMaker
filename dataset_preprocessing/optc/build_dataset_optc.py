@@ -5,7 +5,7 @@ Parses OpTC provenance JSON files and writes the nodes (subjects, files, netflow
 `pidsmaker/utils/database.py`), with the tables of the published OpTC datasets.
 All the files of `--raw_dir` (and its subfolders) are read:
 
-    python dataset_preprocessing/optc/create_database_optc.py orthrus DATASET --raw_dir /data/
+    python dataset_preprocessing/optc/build_dataset_optc.py orthrus DATASET --raw_dir /data/
 """
 
 import argparse
@@ -242,7 +242,7 @@ def main():
     with DatasetBuilder(
         dataset_dir,
         schema_tables(get_schema(cfg), serial_type=INTEGER),
-        source="dataset_preprocessing/optc/create_database_optc.py",
+        source="dataset_preprocessing/optc/build_dataset_optc.py",
         overwrite=args.overwrite,
         log=log,
     ) as builder:

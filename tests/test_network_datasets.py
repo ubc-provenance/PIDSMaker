@@ -65,7 +65,7 @@ def lanl_database(tmp_path_factory, artifact_dir, device):
     subprocess.run(
         [
             sys.executable,
-            os.path.join(ROOT, "dataset_preprocessing/lanl/create_database_lanl.py"),
+            os.path.join(ROOT, "dataset_preprocessing/lanl/build_dataset_lanl.py"),
             "LANL",
             "--auth_file",
             auth,

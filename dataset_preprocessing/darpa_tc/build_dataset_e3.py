@@ -1,14 +1,16 @@
-"""DARPA TC E5 dataset preprocessing - create the Parquet dataset from JSON logs.
+"""DARPA TC E3 dataset preprocessing - create the Parquet dataset from JSON logs.
 
-Parses DARPA TC Engagement 5 provenance JSON files and writes the nodes and events for graph
+Parses DARPA TC Engagement 3 provenance JSON files and writes the nodes and events for graph
 construction to a Parquet dataset (`<datasets_dir>/<database>`, see
 `pidsmaker/utils/database.py`), with the tables of the published DARPA TC datasets. The files
 of the dataset are listed in `filelist.py`, and read from `--raw_dir`:
 
-    python dataset_preprocessing/darpa_tc/create_database_e5.py orthrus DATASET --raw_dir /data/
+    python dataset_preprocessing/darpa_tc/build_dataset_e3.py orthrus DATASET --raw_dir /data/
 """
 
 import argparse
+import hashlib
+import json
 import os
 import re
 
@@ -18,7 +20,7 @@ from pidsmaker.config import get_runtime_required_args, get_yml_cfg
 from pidsmaker.utils.database import parquet_dataset_dir
 from pidsmaker.utils.dataset_utils import edge_reversed, exclude_edge_type, get_schema
 from pidsmaker.utils.dataset_writer import INTEGER, DatasetBuilder, schema_tables
-from pidsmaker.utils.utils import log, stringtomd5
+from pidsmaker.utils.utils import log
 
 try:
     from . import filelist
@@ -26,33 +28,56 @@ except ImportError:  # run as a script
     import filelist
 
 
+def stringtomd5(originstr):
+    originstr = originstr.encode("utf-8")
+    signaturemd5 = hashlib.sha256()  # TODO: check why we don't use hierarchical hashing here
+    signaturemd5.update(originstr)
+    return signaturemd5.hexdigest()
+
+
 def store_netflow(file_path, table, index_id, filelist):
     # Parse data from logs
     netobjset = set()
     netobj2hash = {}
+    successful_num = 0
+    failed_num = 0
     for file in tqdm(filelist):
         with open(file_path + file, "r") as f:
             for line in f:
-                if "NetFlowObject" in line:
-                    try:
-                        res = re.findall(
-                            'NetFlowObject":{"uuid":"(.*?)"(.*?)"localAddress":{"string":"(.*?)"},"localPort":{"int":(.*?)},"remoteAddress":{"string":"(.*?)"},"remotePort":{"int":(.*?)}',
-                            line,
-                        )[0]
+                if '{"datum":{"com.bbn.tc.schema.avro.cdm18.NetFlowObject"' not in line:
+                    continue
 
-                        nodeid = res[0]
-                        srcaddr = res[2]
-                        srcport = res[3]
-                        dstaddr = res[4]
-                        dstport = res[5]
+                try:
+                    obj = json.loads(line)
+                    netobj = obj["datum"]["com.bbn.tc.schema.avro.cdm18.NetFlowObject"]
 
-                        nodeproperty = srcaddr + "," + srcport + "," + dstaddr + "," + dstport
-                        hashstr = stringtomd5(nodeid)
-                        netobj2hash[nodeid] = [hashstr, nodeproperty]
-                        netobj2hash[hashstr] = nodeid
-                        netobjset.add(hashstr)
-                    except:
-                        pass
+                    nodeid = netobj["uuid"]
+
+                    srcaddr = netobj.get("localAddress", "null")
+                    srcport = netobj.get("localPort", "null")
+                    dstaddr = netobj.get("remoteAddress", "null")
+                    dstport = netobj.get("remotePort", "null")
+
+                    if isinstance(srcaddr, dict):
+                        srcaddr = srcaddr.get("string", "null")
+                    if isinstance(dstaddr, dict):
+                        dstaddr = dstaddr.get("string", "null")
+                    if isinstance(srcport, dict):
+                        srcport = str(srcport.get("int", "null"))
+                    if isinstance(dstport, dict):
+                        dstport = str(dstport.get("int", "null"))
+
+                    nodeproperty = f"{str(srcaddr)},{str(srcport)},{str(dstaddr)},{str(dstport)}"
+                    hashstr = stringtomd5(nodeid)
+
+                    netobj2hash[nodeid] = [hashstr, nodeproperty]
+                    netobj2hash[hashstr] = nodeid
+                    netobjset.add(hashstr)
+
+                    successful_num += 1
+
+                except Exception as e:
+                    failed_num += 1
 
     # Store data into database
     datalist = []
@@ -65,34 +90,48 @@ def store_netflow(file_path, table, index_id, filelist):
 
     table.add_rows(datalist)
 
+    log(f"Netflow: successful_num = {successful_num}, failed_num = {failed_num}")
+
     return index_id, net_uuid2hash, datalist
 
 
 def store_subject(file_path, table, index_id, filelist):
     # Parse data from logs
-    scusess_count = 0
+    success_count = 0
     fail_count = 0
     subject_obj2hash = {}
     for file in tqdm(filelist):
         with open(file_path + file, "r") as f:
             for line in f:
-                if "schema.avro.cdm20.Subject" in line:
-                    subject_uuid = re.findall(
-                        'avro.cdm20.Subject":{"uuid":"(.*?)"(.*?)"cmdLine":{"string":"(.*?)"}(.*?)"path":"(.*?)"',
-                        line,
-                    )
-                    try:
-                        subject_obj2hash[subject_uuid[0][0]] = [
-                            subject_uuid[0][-1],
-                            subject_uuid[0][-3],
-                        ]  # {uuid:[path, cmd]}
-                        scusess_count += 1
-                    except:
-                        try:
-                            subject_obj2hash[subject_uuid[0][0]] = "null"
-                        except:
-                            pass
-                        fail_count += 1
+                if '{"datum":{"com.bbn.tc.schema.avro.cdm18.Subject"' not in line:
+                    continue
+
+                try:
+                    obj = json.loads(line)
+                    subject = obj["datum"]["com.bbn.tc.schema.avro.cdm18.Subject"]
+
+                    uuid = subject["uuid"]
+
+                    cmd = "null"
+                    cmd_raw = subject.get("cmdLine")
+
+                    if isinstance(cmd_raw, str):
+                        # in cadets_e3
+                        cmd = cmd_raw
+                    elif isinstance(cmd_raw, dict):
+                        # in theia_e3 / clearscope_e3
+                        cmd = cmd_raw.get("string", "null")
+
+                    path = "null"
+                    props = subject.get("properties", {}).get("map", {})
+                    if "path" in props:
+                        path = props["path"]
+
+                    subject_obj2hash[uuid] = [path, cmd]
+                    success_count += 1
+                except Exception as e:
+                    fail_count += 1
+
     # Store into database
     datalist = []
     subject_uuid2hash = {}
@@ -106,23 +145,44 @@ def store_subject(file_path, table, index_id, filelist):
 
     table.add_rows(datalist)
 
+    log(f"Subject: success_count = {success_count}, fail_count = {fail_count}")
+
     return index_id, subject_uuid2hash, datalist
 
 
 def store_file(file_path, table, index_id, filelist):
     file_obj2hash = {}
+    success_count = 0
     fail_count = 0
     for file in tqdm(filelist):
         with open(file_path + file, "r") as f:
             for line in f:
-                if "avro.cdm20.FileObject" in line:
-                    Object_uuid = re.findall(
-                        'avro.cdm20.FileObject":{"uuid":"(.*?)",(.*?)"filename":"(.*?)"', line
-                    )
-                    try:
-                        file_obj2hash[Object_uuid[0][0]] = Object_uuid[0][-1]
-                    except:
-                        fail_count += 1
+                if '{"datum":{"com.bbn.tc.schema.avro.cdm18.FileObject"' not in line:
+                    continue
+
+                try:
+                    obj = json.loads(line)
+                    fileobj = obj["datum"]["com.bbn.tc.schema.avro.cdm18.FileObject"]
+                    uuid = fileobj["uuid"]
+
+                    filename = "null"
+                    base = fileobj.get("baseObject", {})
+                    props = base.get("properties", {}).get("map", {})
+
+                    if "filename" in base:
+                        filename = base["filename"]
+                    elif "path" in base:
+                        filename = base["path"]
+
+                    if "filename" in props:
+                        filename = props["filename"]
+                    elif "path" in props:
+                        filename = props["path"]
+
+                    file_obj2hash[uuid] = filename
+
+                except Exception as e:
+                    fail_count += 1
 
     datalist = []
     file_uuid2hash = {}
@@ -133,6 +193,8 @@ def store_file(file_path, table, index_id, filelist):
             index_id += 1
 
     table.add_rows(datalist)
+
+    log(f"File: success_count = {success_count}, fail_count = {fail_count}")
 
     return index_id, file_uuid2hash, datalist
 
@@ -161,14 +223,14 @@ def store_event(
     for file in tqdm(filelist):
         with open(file_path + file, "r") as f:
             for line in f:
-                if '{"datum":{"com.bbn.tc.schema.avro.cdm20.Event"' in line:
+                if '{"datum":{"com.bbn.tc.schema.avro.cdm18.Event"' in line:
                     relation_type = re.findall('"type":"(.*?)"', line)[0]
                     if relation_type not in exclude_edge_type:
                         subject_uuid = re.findall(
-                            '"subject":{"com.bbn.tc.schema.avro.cdm20.UUID":"(.*?)"', line
+                            '"subject":{"com.bbn.tc.schema.avro.cdm18.UUID":"(.*?)"', line
                         )
                         predicateObject_uuid = re.findall(
-                            '"predicateObject":{"com.bbn.tc.schema.avro.cdm20.UUID":"(.*?)"', line
+                            '"predicateObject":{"com.bbn.tc.schema.avro.cdm18.UUID":"(.*?)"', line
                         )
 
                         if len(subject_uuid) > 0 and len(predicateObject_uuid) > 0:
@@ -178,7 +240,7 @@ def store_event(
                                 or predicateObject_uuid[0] in net_uuid2hash
                             ):
                                 event_uuid = re.findall(
-                                    '{"datum":{"com.bbn.tc.schema.avro.cdm20.Event":{"uuid":"(.*?)",',
+                                    '{"datum":{"com.bbn.tc.schema.avro.cdm18.Event":{"uuid":"(.*?)",',
                                     line,
                                 )[0]
                                 time_rec = re.findall('"timestampNanos":(.*?),', line)[0]
@@ -237,7 +299,7 @@ def main():
     with DatasetBuilder(
         dataset_dir,
         schema_tables(get_schema(cfg), serial_type=INTEGER),
-        source="dataset_preprocessing/darpa_tc/create_database_e5.py",
+        source="dataset_preprocessing/darpa_tc/build_dataset_e3.py",
         overwrite=args.overwrite,
         log=log,
     ) as builder:

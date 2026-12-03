@@ -7,7 +7,7 @@ preprocessed by LARES (https://github.com/TristanBilot/lares), split in files of
 labelled as in the LARES paper. Download `lanl_optc_datasets.tar.gz` from the LARES repository,
 then run:
 
-    python dataset_preprocessing/optc/create_database_optc_net.py OPTC_NET \
+    python dataset_preprocessing/optc/build_dataset_optc_net.py OPTC_NET \
         --lares_dir /data/lanl_optc_datasets/OPTC/preprocessed
 
 Each line of the LARES files is `timestamp,action,label,src,dst,src_port,dst_port,protocol,size,idx`
@@ -288,7 +288,7 @@ def main():
     with DatasetBuilder(
         dataset_dir,
         schema_tables(get_schema(cfg)),
-        source=f"dataset_preprocessing/optc/create_database_optc_net.py ({labels})",
+        source=f"dataset_preprocessing/optc/build_dataset_optc_net.py ({labels})",
         overwrite=args.overwrite,
         empty_as_null=True,
         log=log,

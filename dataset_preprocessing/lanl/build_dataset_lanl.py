@@ -9,13 +9,13 @@ https://csr.lanl.gov/data/cyber1/. Two sources are supported:
   `lanl_optc_datasets.tar.gz` from the LARES repository (https://github.com/TristanBilot/lares),
   then run:
 
-      python dataset_preprocessing/lanl/create_database_lanl.py LANL \
+      python dataset_preprocessing/lanl/build_dataset_lanl.py LANL \
           --lares_dir /data/lanl_optc_datasets/LANL/preprocessed
 
 - the raw files `auth.txt.gz` and `redteam.txt.gz` (authentications only, see `--auth_file`),
   requested on the LANL website:
 
-      python dataset_preprocessing/lanl/create_database_lanl.py LANL \
+      python dataset_preprocessing/lanl/build_dataset_lanl.py LANL \
           --auth_file /data/lanl/auth.txt.gz --redteam_file /data/lanl/redteam.txt.gz
 
 The dataset is written to `<datasets_dir>/lanl` (`--datasets_dir`, default
@@ -323,7 +323,7 @@ def main():
     with DatasetBuilder(
         dataset_dir,
         schema_tables(schema),
-        source=f"dataset_preprocessing/lanl/create_database_lanl.py ({source})",
+        source=f"dataset_preprocessing/lanl/build_dataset_lanl.py ({source})",
         overwrite=args.overwrite,
         empty_as_null=True,
         log=log,

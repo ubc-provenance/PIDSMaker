@@ -535,7 +535,7 @@ DATASET_DEFAULT_CONFIG = {
     # between computers, as in Euler, Argus, Jbeil and LARES. LANL timestamps are seconds from an
     # undisclosed origin: they are mapped to synthetic dates such that the first red team event
     # (t=150885) starts on 2015-01-03, i.e. the two first days are benign
-    # (see `dataset_preprocessing/lanl/create_database_lanl.py`). The test period covers all the
+    # (see `dataset_preprocessing/lanl/build_dataset_lanl.py`). The test period covers all the
     # red team events (2015-01-03 to 2015-01-30), as Euler (Argus uses the first 14 days).
     "LANL": {
         "raw_dir": "",
@@ -558,7 +558,7 @@ DATASET_DEFAULT_CONFIG = {
     },
     # DARPA OpTC network flows (FLOW START and FLOW MESSAGE events between all hosts), in the version
     # preprocessed and labelled by LARES, with the real timestamps of OpTC
-    # (see `dataset_preprocessing/optc/create_database_optc_net.py`).
+    # (see `dataset_preprocessing/optc/build_dataset_optc_net.py`).
     "OPTC_NET": {
         "raw_dir": "",
         "database": "optc_net",
