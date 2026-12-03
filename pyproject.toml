@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pidsmaker"
-version = "5.0.0"
+version = "6.0.0"
 description = "Intrusion detection framework based on deep learning"
 authors = [{name = "Tristan Bilot"}, {name = "Thomas Pasquier"}]
 readme = "README.md"
