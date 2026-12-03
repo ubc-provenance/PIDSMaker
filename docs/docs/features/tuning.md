@@ -1,15 +1,21 @@
 ---
 title: Hyperparameter tuning
-description: Tune PIDSMaker systems with W&B sweeps (grid, random or Bayesian search), per dataset or across datasets.
+description: Tune PIDSMaker systems with W&B sweeps (grid, random or Bayesian search), per dataset or across datasets, and run them with their tuned hyperparameters.
 ---
 
-# Hyperparameter Tuning
+# Hyperparameter tuning
 
-PIDSMaker simplifies hyperparameter tuning by combining its efficient pipeline design with the power of [W&B Sweeps](https://colab.research.google.com/github/wandb/examples/blob/master/colabs/pytorch/Organizing_Hyperparameter_Sweeps_in_PyTorch_with_W%26B.ipynb).
+The default configs hold the hyperparameters of the papers, which are rarely the best ones on every dataset. PIDSMaker tunes a system with [W&B sweeps](https://docs.wandb.ai/guides/sweeps/): each run of a sweep reuses the [cached tasks](../guide/pipeline.md#caching-of-tasks) its arguments don't change, so a learning rate search never rebuilds the graphs.
+{ .lead }
 
+!!! tip "Automated search and selection"
+    [`pidsmaker benchmark`](../guide/run-benchmark.md) runs a fixed coordinate search for many systems and datasets at once, over several seeds, selects the best config of each, and writes the tuned configs. W&B sweeps are more flexible: any parameters, grid, random or Bayesian search.
 
-## Dataset-specific tuning
-Tuning is configured using YAML files, just like system definitions. For example, suppose you've created a new system named `my_system`, and its configuration is stored in `config/my_system.yml`. To search for optimal hyperparameters on the `THEIA_E3` dataset, you can create a new tuning configuration file at `config/experiments/tuning/systems/theia_e3/tuning_my_system.yml` following the [W&B syntax](https://docs.wandb.ai/guides/sweeps/define-sweep-configuration/):
+Tuning files and tuned configs live in `config/`: [install PIDSMaker from source](../getting-started/installation.md#1-install-pidsmaker) to add your own, and log in to W&B (`wandb login`).
+
+## Tune on one dataset
+
+Write the sweep in the [W&B syntax](https://docs.wandb.ai/guides/sweeps/define-sweep-configuration/). For a system `my_system` (`config/my_system.yml`) on `THEIA_E3`, create `config/experiments/tuning/systems/theia_e3/tuning_my_system.yml`:
 
 ``` yaml title="tuning_my_system.yml"
 method: grid # (1)!
@@ -23,23 +29,28 @@ parameters:
     values: [fasttext, word2vec]
 ```
 
-1.  Other hyperparameter search strategies like `random` and `bayesian` can be used (more info [here](https://docs.wandb.ai/guides/sweeps/sweep-config-keys/#method)).
+1.  Or `random` and `bayes` (see the [`method` key](https://docs.wandb.ai/guides/sweeps/sweep-config-keys/#method)).
 
-Before starting the hyperparameter search, make sure you are logged in to W&B by running `wandb login`. Then, launch the hyperparameter tuning with `--tuning_mode=hyperparameters`:
+Then start the sweep with `--tuning_mode=hyperparameters`:
 
 ``` shell
 pidsmaker my_system THEIA_E3 --wandb --background --tuning_mode=hyperparameters
 ```
 
-This flag will automatically load the tuning configuration from `config/experiments/tuning/systems/theia_e3/tuning_my_system.yml`, based on the provided dataset and system names. Any overlapping arguments defined in `config/my_system.yml` will be overridden by those specified in the tuning file. If the specified tuning file does not exist (i.e., no dataset-specific configuration is available), the pipeline falls back to the default tuning configuration: `config/experiments/tuning/systems/default/tuning_default_baselines.yml`.
+The sweep file is found from the names of the dataset and the system. Without one, PIDSMaker uses `config/experiments/tuning/systems/default/tuning_default_baselines.yml`. The parameters of the sweep override those of `config/my_system.yml`, and command-line arguments override both.
 
-!!! note
-    You can also pass arguments directly via the CLI. CLI arguments always take precedence and will override both the system configuration (`config/my_system.yml`) and the tuning configuration (`tuning_my_system.yml`).
+Name each sweep (`--exp`) and give it a project (`--project`) to find it later in W&B:
 
-## Cross-dataset tuning
+``` shell
+pidsmaker my_system CADETS_E3 --wandb --background \
+    --tuning_mode=hyperparameters \
+    --exp=bench_fasttext_word2vec \
+    --project=best_featurization_method
+```
 
-If you wish to use the same hyperparameter tuning configuration across all datasets, you can explicitly specify the tuning file as a command-line argument.
-For instance, you might create a tuning file named `config/experiments/tuning/systems/default/tuning_my_system_all_datasets.yml`, then apply it to all dataset by running:
+## Use one sweep on all datasets
+
+`--tuning_file_path` sets the sweep file instead, relative to `config/experiments/tuning/` (without the extension). For example, with `config/experiments/tuning/systems/default/tuning_my_system_all_datasets.yml`:
 
 ``` shell
 for dataset in CLEARSCOPE_E3 CADETS_E3 THEIA_E3 CLEARSCOPE_E5 THEIA_E5 CADETS_E5; do
@@ -49,35 +60,15 @@ for dataset in CLEARSCOPE_E3 CADETS_E3 THEIA_E3 CLEARSCOPE_E5 THEIA_E5 CADETS_E5
 done
 ```
 
-or on a single dataset:
+## Keep the best hyperparameters
 
-``` shell
-pidsmaker my_system CLEARSCOPE_E3 --wandb --background \
-    --tuning_mode=hyperparameters \
-    --tuning_file_path=systems/default/tuning_my_system_all_datasets
-```
-
-The path passed to `--tuning_file_path` should start from `systems/`.
-
-!!! tip
-    For a better historization of experiments, we recommend to assign a name to each sweep (`--exp`) and a dedicated project name (`--project`):
-
-    ``` shell
-    pidsmaker my_system CADETS_E3 --wandb --background \
-        --tuning_mode=hyperparameters \
-        --exp=bench_fasttext_word2vec \
-        --project=best_featurization_method
-    ```
-
-## Best model selection
-
-Once the sweep has finished, the best run can be obtained from W&B by sorting based on your desired metric.
+Once the sweep has finished, sort its runs in W&B by the metric you care about:
 
 ![W&B sweep](../img/sweep_sorted.png)
 
-Get the hyperparameters associated with the best run and put them into a `config/tuned_baselines/{dataset}/tuned_my_system.yml`.
+Write the hyperparameters of the best run in `config/tuned_baselines/<dataset>/tuned_my_system.yml`, one file per dataset:
 
-``` yaml title="tuned_my_system.yml"
+``` yaml title="config/tuned_baselines/cadets_e3/tuned_my_system.yml"
 featurization:
   used_method: word2vec
 
@@ -86,22 +77,20 @@ training:
   node_hid_dim: 128
 ```
 
-Each system should have a tuned file per dataset, or the best hyperparameters can be directly set in its `my_system.yml` file if it uses the same hyperparameters in all datasets.
+If the same hyperparameters work on all datasets, set them in `config/my_system.yml` instead.
 
-!!! note
-    The process of best hyperparameter selection is currently done by hand but will likely be automated in future.
+!!! warning
+    Selecting the best run on the test metrics overestimates what tuning achieves without attack labels, and a single run per config is subject to [instability](instability.md): compare configs over several seeds.
 
 ## Run a tuned system
 
-Running a system with its best hyperparameters on a particular dataset is as simple as adding `--tuned`:
+`--tuned` loads `config/tuned_baselines/<dataset>/tuned_<system>.yml` on top of the system's config:
 
 ``` shell
 pidsmaker my_system CADETS_E3 --wandb --background --tuned
 ```
 
-This will search for the `config/tuned_baselines/cadets_e3/tuned_my_system.yml` file and override the default system config by the best hyperparameters.
-
-For example, the defaults of the network systems are those of LANL, and `config/tuned_baselines/optc_net/` holds the OpTC settings of LARES and Argus:
+The repository ships the tuned configs of the [Leaderboard](../guide/leaderboard.md), and the OpTC settings of LARES and Argus, whose defaults are those of LANL:
 
 ``` shell
 pidsmaker lares OPTC_NET --tuned

@@ -5,14 +5,14 @@ description: Install PIDSMaker with pip, and download the preprocessed provenanc
 
 # Installation
 
-A few minutes from a fresh machine to your first run. PIDSMaker is a Python package: install it with pip, download a dataset, and run a system. Datasets are Parquet files that PIDSMaker reads in place with [DuckDB](https://duckdb.org/): nothing else to set up.
+PIDSMaker is a Python package: install it with pip, download a dataset, and run a system. Datasets are Parquet files read in place with [DuckDB](https://duckdb.org/), so there is no database server to set up.
 { .lead }
 
 !!! info "Requirements"
     - :fontawesome-brands-linux: **Linux**, ideally with an :simple-nvidia: **NVIDIA GPU**, for all datasets. Without a GPU, PIDSMaker [falls back to CPU](quickstart.md#gpu-or-cpu).
     - :fontawesome-brands-apple: **macOS** (Apple Silicon), on CPU, for most datasets: 32 GB of RAM is ideal. See [macOS](#macos).
     - **Python 3.11 to 3.13**. We create the environment with [conda](https://docs.conda.io/en/latest/miniconda.html).
-    - Disk space for the datasets you pick (see the [table below](#2-download-the-datasets)) and for the artifacts of your runs (a single run can produce 15 GB or more on E3 datasets).
+    - Disk space for the datasets you pick (0.16 to 74 GB each) and for the [artifacts of your runs](#paths).
 
     On an HPC cluster, see [HPC clusters](#hpc-clusters).
 
@@ -69,52 +69,24 @@ Optional dependencies are installed as extras, e.g. `pip install "pidsmaker[viz]
 
 ## 2. Download the datasets
 
-DARPA TC and OpTC are very large and hard to process: we provide **preprocessed versions** of all the [datasets](../guide/datasets.md), as Parquet files in the Hugging Face repository [`pidsmaker/datasets`](https://huggingface.co/datasets/pidsmaker/datasets). The network datasets are built from the preprocessed files of [LARES](https://github.com/TristanBilot/lares).
-
-| Dataset | Family | Size (GB) |
-|---|---|--:|
-| `CADETS_E3` | <span class="pm-family pm-family--prov">Provenance</span> | 1.3 |
-| `THEIA_E3` | <span class="pm-family pm-family--prov">Provenance</span> | 0.71 |
-| `CLEARSCOPE_E3` | <span class="pm-family pm-family--prov">Provenance</span> | 0.51 |
-| `FIVEDIRECTIONS_E3` | <span class="pm-family pm-family--prov">Provenance</span> | 2.3 |
-| `TRACE_E3` | <span class="pm-family pm-family--prov">Provenance</span> | 9.4 |
-| `CADETS_E5` | <span class="pm-family pm-family--prov">Provenance</span> | 32.9 |
-| `THEIA_E5` | <span class="pm-family pm-family--prov">Provenance</span> | 3.9 |
-| `CLEARSCOPE_E5` | <span class="pm-family pm-family--prov">Provenance</span> | 5.0 |
-| `FIVEDIRECTIONS_E5` | <span class="pm-family pm-family--prov">Provenance</span> | 30.3 |
-| `TRACE_E5` | <span class="pm-family pm-family--prov">Provenance</span> | 74.3 |
-| `optc_h201` | <span class="pm-family pm-family--prov">Provenance</span> | 1.6 |
-| `optc_h501` | <span class="pm-family pm-family--prov">Provenance</span> | 1.2 |
-| `optc_h051` | <span class="pm-family pm-family--prov">Provenance</span> | 1.3 |
-| `ATLASV2_EDR` | <span class="pm-family pm-family--prov">Provenance</span> | 0.16 |
-| `CARBANAKV2_EDR` | <span class="pm-family pm-family--prov">Provenance</span> | 1.1 |
-| `LANL` | <span class="pm-family pm-family--net">Network</span> | 0.40 |
-| `OPTC_NET` | <span class="pm-family pm-family--net">Network</span> | 11.8 |
-
-Datasets keep this size when they are used: DuckDB reads the files in place, nothing is loaded into a database. (PIDSMaker 4.x read its datasets from a Postgres server, with Docker: it stays available at the tag [`4.0.0`](https://github.com/ubc-provenance/PIDSMaker/releases/tag/4.0.0).) `PROVENANCE_BENIGN` (2 MB), the corpus used to [pretrain SPIDER](../features/pretrained_encoders.md#pretraining), is downloaded the same way.
+We provide **preprocessed versions** of all the [datasets](../guide/datasets.md) as Parquet files in the Hugging Face repository [`pidsmaker/datasets`](https://huggingface.co/datasets/pidsmaker/datasets). PIDSMaker reads them in place with DuckDB: a dataset takes the same space on disk once used. Sizes go from 0.16 GB (`ATLASV2_EDR`) to 74 GB (`TRACE_E5`), 178 GB in total (see the [overview of the datasets](../guide/datasets.md#overview)).
 
 !!! tip "New to PIDSMaker?"
-    Start with `CADETS_E3`, `THEIA_E3` or `CLEARSCOPE_E3` for provenance-based detection, and `LANL` for network detection: they are small, quick to download, and the most widely used in papers.
+    Start with `CADETS_E3`, `THEIA_E3` or `CLEARSCOPE_E3` for provenance-based detection, and `LANL` for network detection: they are small (0.4 to 1.3 GB) and the most used in papers.
 
-Download one or more datasets by name (case-insensitive):
+Download datasets by name (case-insensitive):
 
 ```shell
 pidsmaker download CADETS_E3 LANL   # some datasets
-pidsmaker download all              # all datasets (about 180 GB)
+pidsmaker download all              # all datasets
 pidsmaker download --list           # the datasets, their sizes, and which are downloaded
 ```
 
-Datasets are stored in `~/.cache/pidsmaker/datasets/`, one folder per dataset. To store them elsewhere, e.g. on a larger disk, set `PIDSMAKER_DATASETS_DIR` (e.g. in your `~/.bashrc`), or pass `--datasets_dir` to both `pidsmaker download` and your runs. Interrupted downloads resume where they stopped when you run the command again, and datasets already downloaded are skipped (`--force` downloads them again). The other options are listed in the [command line reference](../reference/cli.md#downloading-datasets).
+You can also skip this step: a run downloads its dataset the first time it needs it (set `PIDSMAKER_AUTO_DOWNLOAD=0` to get an error instead).
 
-You can also skip this step: a run downloads its dataset the first time it needs it (set `PIDSMAKER_AUTO_DOWNLOAD=0` to get an error instead). Datasets can also be downloaded from Python:
-
-```python
-from pidsmaker.datasets import download
-
-download("CADETS_E3", "LANL")  # returns the folders of the datasets
-```
-
-To build the datasets yourself, from the official DARPA files or the preprocessed files of LARES, see [Building datasets from scratch](from-scratch.md).
+- Datasets are stored in `~/.cache/pidsmaker/datasets/`, one folder per dataset. To use a larger disk, set `PIDSMAKER_DATASETS_DIR`, e.g. in your `~/.bashrc` (or pass `--datasets_dir` to both `pidsmaker download` and your runs).
+- Downloading again resumes interrupted downloads and skips complete datasets (`--force` downloads them again). All options are in the [command line reference](../reference/cli.md#downloading-datasets).
+- PIDSMaker 4.x read its datasets from a Postgres server, with Docker: it stays available at the tag [`4.0.0`](https://github.com/ubc-provenance/PIDSMaker/releases/tag/4.0.0). To build the datasets yourself, see [Building datasets from scratch](from-scratch.md).
 
 <span id="6-log-in-to-weights-biases"></span>
 
@@ -127,7 +99,7 @@ Create an account, then log in with the API key from your W&B dashboard:
 wandb login
 ```
 
-Runs started with `--wandb` then send their logs and results to W&B.
+Runs started with `--wandb` then send their logs, metrics and figures to W&B.
 
 ## Check your installation
 
@@ -149,7 +121,7 @@ Run a first system on a dataset (downloaded first if needed):
 
 </div>
 
-If the pipeline starts building the graphs, you are all set. From a clone of the repository, `python pidsmaker/main.py velox CADETS_E3` does the same. Continue with the [Quickstart](quickstart.md).
+If the pipeline starts building the graphs, you are all set. Continue with the [Quickstart](quickstart.md).
 
 ??? question "Something went wrong?"
     See [FAQ & troubleshooting](../community/faq.md), or ask on [Discord](https://discord.gg/jecmkTABUg).
@@ -161,7 +133,7 @@ If the pipeline starts building the graphs, you are all set. From a clone of the
 | Datasets | `~/.cache/pidsmaker/datasets/` | `--datasets_dir`, or `$PIDSMAKER_DATASETS_DIR` |
 | Artifacts: everything a run produces (graphs, models, results...) | `/home/artifacts/` if this folder exists, else `artifacts/` in the folder where you run `pidsmaker` | `--artifact_dir`, or `$PIDSMAKER_ARTIFACT_DIR` |
 
-Artifacts take much more space than datasets: point them to a large disk. Set `PIDSMAKER_ARTIFACT_DIR` rather than relying on the working directory, so that all your runs share the [cache of their tasks](../guide/pipeline.md#caching-of-tasks). All the environment variables are listed in the [command line reference](../reference/cli.md#environment-variables).
+Artifacts take much more space than datasets (a single run can produce 15 GB or more on E3 datasets): point them to a large disk. Set `PIDSMAKER_ARTIFACT_DIR` rather than relying on the working directory, so that all your runs share the [cache of their tasks](../guide/pipeline.md#caching-of-tasks). All the environment variables are listed in the [command line reference](../reference/cli.md#environment-variables).
 
 ## macOS
 

@@ -13,20 +13,17 @@ Answers to the questions that come up most often. Can't find yours? Ask on [Disc
 ??? question "Do I need a database server?"
     No. PIDSMaker [installs with pip](../getting-started/installation.md), and reads its datasets from Parquet files with DuckDB, in the Python process.
 
-??? question "pip refuses to install PIDSMaker, or can't find `torch==2.1.2`."
-    Check the version of Python: PIDSMaker needs Python 3.9 to 3.11, as PyTorch 2.1.2 has no wheels for Python 3.12 and later. Create the environment with `conda create -n pids python=3.11`.
+??? question "pip refuses to install PIDSMaker."
+    Check the version of Python: PIDSMaker needs Python 3.11 to 3.13. NumPy, SciPy and pandas need Python 3.11 or later, and gensim has no wheels for Python 3.14. Create the environment with `conda create -n pids python=3.11`, as in the [installation guide](../getting-started/installation.md#1-install-pidsmaker).
 
 ??? question "Which datasets should I start with?"
-    For provenance-based detection, `CADETS_E3`, `THEIA_E3` and `CLEARSCOPE_E3`. They are small (0.5 to 1.3 GB), quick to process, and the most used in papers. For network detection, `LANL`. E5 datasets and `TRACE_E3` are much larger: see the sizes in the [installation guide](../getting-started/installation.md#2-download-the-datasets).
+    For provenance-based detection, `CADETS_E3`, `THEIA_E3` and `CLEARSCOPE_E3`. For network detection, `LANL`. They are small (0.4 to 1.3 GB), quick to process, and the most used in papers. The E5 datasets and `TRACE_E3` are much larger: see the sizes in the [overview of the datasets](../guide/datasets.md#overview).
 
 ??? question "A dataset download stopped halfway."
     Run the same `pidsmaker download` command again: downloads resume where they stopped. A run whose dataset is incomplete also downloads the missing files.
 
 ??? question "A run doesn't find a dataset I downloaded, or downloads it again."
     The run looks for datasets in another folder than the one you downloaded them to. Both use `--datasets_dir`, else `$PIDSMAKER_DATASETS_DIR`, else `~/.cache/pidsmaker/datasets`: set `PIDSMAKER_DATASETS_DIR` once, e.g. in your `~/.bashrc`, rather than passing `--datasets_dir` to some commands only. See [Where files are stored](../getting-started/installation.md#paths).
-
-??? question "The embedding visualizer fails with `address already in use` on port 5000."
-    Another program uses this port, e.g. AirPlay Receiver on macOS. Start the [embedding visualizer](../features/visualization.md) on another port with `--port`.
 
 ??? question "A run is killed (`Killed`, exit code 137) on a laptop."
     The run ran out of memory: runs on provenance datasets can take more than 15 GB of RAM (see [macOS](../getting-started/installation.md#macos)). Graph construction uses less memory with fewer processes, e.g. `--num_workers=2`.
@@ -74,10 +71,13 @@ Answers to the questions that come up most often. Can't find yours? Ask on [Disc
     The attack labels are embedded by the `feat_inference` task. If it was already run with the same settings (e.g. by `pretrained_velox`), it is skipped: add `--force_restart=feat_inference`. See [Supervised fine-tuning](../features/supervised.md).
 
 ??? question "Llama pretrained encoders fail to download."
-    Llama models are gated on Hugging Face: accept the license on the model page, then run `huggingface-cli login` where PIDSMaker runs.
+    Llama models are gated on Hugging Face: accept the license on the model page, then run `hf auth login` where PIDSMaker runs.
 
-??? question "The embedding visualizer page doesn't load on `localhost`."
-    If `127.0.0.1` works but `localhost` doesn't, the server listens on IPv4 only while `localhost` resolves to IPv6. Start it with `--host ::`. See [Embedding visualizer](../features/visualization.md).
+??? question "The embedding visualizer doesn't start, or doesn't load on `localhost`."
+    - `address already in use`: another program uses port 5000, e.g. AirPlay Receiver on macOS. Start the server on another port with `--port 5001`.
+    - `127.0.0.1` works but `localhost` doesn't: the server listens on IPv4 only while `localhost` resolves to IPv6. Start it with `--host ::`.
+
+    See [Embedding visualizer](../features/visualization.md#2-start-the-viewer).
 
 ## Community
 

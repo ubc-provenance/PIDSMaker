@@ -5,17 +5,16 @@ description: Build the PIDSMaker datasets yourself, from the official DARPA TC a
 
 # Building datasets from scratch
 
-PIDSMaker [downloads](installation.md#2-download-the-datasets) preprocessed versions of all its datasets. This guide builds them yourself, for instance to change the parsing: the **provenance datasets** from the official DARPA files, and the **network datasets** (LANL and the network flows of OpTC) from the preprocessed files of [LARES](https://github.com/TristanBilot/lares). The scripts write Parquet datasets with the tables and columns of the downloaded ones, without any database server.
+PIDSMaker [downloads](installation.md#2-download-the-datasets) preprocessed versions of all its datasets. This guide builds them yourself, for instance to change the parsing: the **provenance datasets** from the official DARPA files, and the **network datasets** (LANL and the network flows of OpTC) from the preprocessed files of [LARES](https://github.com/TristanBilot/lares). The scripts write Parquet datasets with the tables and columns of the downloaded ones.
 { .lead }
 
 !!! warning "Plan for time and disk space"
-    Downloading, uncompressing and parsing raw files takes hours and a lot of storage, especially for E5 datasets and OpTC flows: the raw files take much more space than the datasets, and the scripts write temporary files (unsorted events) about as large as the dataset. The events are sorted with DuckDB, which uses up to 80% of the RAM and spills the rest to disk (about 85 GB of RAM for the 1.9 billion events of `optc_net`, built in 42 minutes). Running experiments takes more: a single run can produce more than 15 GB of artifacts on E3 datasets, and much more on E5.
+    Downloading, uncompressing and parsing raw files takes hours, especially for E5 datasets and OpTC flows. The raw files take much more space than the datasets, and the scripts write temporary files (unsorted events) about as large as the dataset. The events are sorted with DuckDB, which uses up to 80% of the RAM and spills the rest to disk (about 85 GB of RAM for the 1.9 billion events of `optc_net`, built in 42 minutes).
 
-The node tables of a dataset built from scratch are in the order in which the scripts write them, which can differ from the order of the downloaded datasets: features, which depend on this order, can differ slightly from those of the downloaded dataset.
+The scripts are in the repository: [install PIDSMaker from source](installation.md#1-install-pidsmaker) and run them from its root. Both kinds of datasets follow the same five steps: pick your dataset in the tabs of each step.
 
-The scripts are in the repository: [install PIDSMaker from source](installation.md#1-install-pidsmaker) (`pip install -e .`) and run them from its root.
-
-Both kinds of datasets follow the same five steps. Pick your dataset in the tabs of each step.
+!!! note
+    The node tables of a dataset built from scratch are in the order in which the scripts write them, which can differ from the downloaded datasets: features, which depend on this order, can differ slightly.
 
 ## 1. Download the raw files
 
@@ -111,7 +110,7 @@ Each script writes a dataset to `<datasets_dir>/<database>/`, where PIDSMaker re
 === "DARPA TC E3"
 
     ```shell
-    python dataset_preprocessing/darpa_tc/create_database_e3.py orthrus DATASET --raw_dir ${DATA_FOLDER}
+    python dataset_preprocessing/darpa_tc/build_dataset_e3.py orthrus DATASET --raw_dir ${DATA_FOLDER}
     ```
 
     `DATASET` is `CADETS_E3` or `THEIA_E3`.
@@ -119,7 +118,7 @@ Each script writes a dataset to `<datasets_dir>/<database>/`, where PIDSMaker re
 === "DARPA TC E5"
 
     ```shell
-    python dataset_preprocessing/darpa_tc/create_database_e5.py orthrus DATASET --raw_dir ${DATA_FOLDER}
+    python dataset_preprocessing/darpa_tc/build_dataset_e5.py orthrus DATASET --raw_dir ${DATA_FOLDER}
     ```
 
     `DATASET` is `CADETS_E5` or `THEIA_E5`.
@@ -127,7 +126,7 @@ Each script writes a dataset to `<datasets_dir>/<database>/`, where PIDSMaker re
 === "DARPA OpTC"
 
     ```shell
-    python dataset_preprocessing/optc/create_database_optc.py orthrus DATASET --raw_dir ${DATA_FOLDER}
+    python dataset_preprocessing/optc/build_dataset_optc.py orthrus DATASET --raw_dir ${DATA_FOLDER}
     ```
 
     `DATASET` is one of `optc_h051`, `optc_h201` or `optc_h501`.
@@ -135,28 +134,26 @@ Each script writes a dataset to `<datasets_dir>/<database>/`, where PIDSMaker re
 === "LANL"
 
     ```shell
-    python dataset_preprocessing/lanl/create_database_lanl.py LANL --lares_dir ${DATA_FOLDER}/lanl_optc_datasets/LANL/preprocessed
+    python dataset_preprocessing/lanl/build_dataset_lanl.py LANL --lares_dir ${DATA_FOLDER}/lanl_optc_datasets/LANL/preprocessed
     ```
 
-    This builds the `lanl` dataset with the NTLM authentications of the [LANL "Comprehensive, Multi-Source Cyber-Security Events"](https://csr.lanl.gov/data/cyber1/) dataset, as used by Euler, Argus, Jbeil and LARES. Add `--with_flows` to also load its network flows.
+    This builds the `lanl` dataset with the NTLM authentications of [LANL](../guide/datasets.md#lanl), as used by Euler, Argus, Jbeil and LARES. Add `--with_flows` to also load its network flows.
 
     From the official files of LANL instead (authentications only):
 
     ```shell
-    python dataset_preprocessing/lanl/create_database_lanl.py LANL --auth_file ${DATA_FOLDER}/auth.txt.gz --redteam_file ${DATA_FOLDER}/redteam.txt.gz
+    python dataset_preprocessing/lanl/build_dataset_lanl.py LANL --auth_file ${DATA_FOLDER}/auth.txt.gz --redteam_file ${DATA_FOLDER}/redteam.txt.gz
     ```
-
-    LANL timestamps are seconds from an undisclosed origin. They are mapped to UTC dates such that the first red team event happens on 2015-01-03: by default, models are trained on 2015-01-01, validated on 2015-01-02 and tested from 2015-01-03 to 2015-01-30.
 
 === "OpTC flows"
 
     ```shell
-    python dataset_preprocessing/optc/create_database_optc_net.py OPTC_NET --lares_dir ${DATA_FOLDER}/lanl_optc_datasets/OPTC/preprocessed
+    python dataset_preprocessing/optc/build_dataset_optc_net.py OPTC_NET --lares_dir ${DATA_FOLDER}/lanl_optc_datasets/OPTC/preprocessed
     ```
 
-    This builds the `optc_net` dataset with the FLOW START and FLOW MESSAGE events of all the hosts of [DARPA OpTC](https://github.com/FiveDirections/OpTC-data) (about 1.9 billion events). Files are read by `--num_workers` processes (16 by default), each writing its events to temporary files, which are then sorted into the dataset. As in LARES and Argus, graphs are built from FLOW START events only: set `construction.operations=all` to also use FLOW MESSAGE events, or a comma-separated list of operations (e.g. `construction.operations=FLOW_START`) to select events of any dataset.
+    This builds the `optc_net` dataset with the FLOW START and FLOW MESSAGE events of all the hosts of [DARPA OpTC](https://github.com/FiveDirections/OpTC-data) (about 1.9 billion events). Files are read by `--num_workers` processes (16 by default), each writing its events to temporary files, which are then sorted into the dataset.
 
-    **Labels.** A flow is recorded several times in OpTC (FLOW START and FLOW MESSAGE events, by the hosts at both ends), and LARES labels only some of these records: e.g. in the lateral movement of 2019-09-24, the FLOW MESSAGE events of 561 flows are malicious but the FLOW START of only 56 of them. By default, the script labels malicious all the records of a malicious flow (same 5-tuple, in either direction, in the same LARES file): 5,165 malicious events (1,015 FLOW START) instead of 2,370 (115 FLOW START). Add `--no_label_propagation` to keep the labels of LARES as they are. A dataset built without propagation can be relabelled in place with `--relabel`; graphs built before must then be built again (the labels of edges are stored in the graphs).
+    By default, all the records of a malicious flow are labelled malicious (see [OPTC_NET labels](../guide/datasets.md#optc_net)). Add `--no_label_propagation` to keep the labels of LARES as they are. A dataset built without propagation can be relabelled in place with `--relabel`; graphs built before must then be built again, since the labels of edges are stored in the graphs.
 
 ## 5. Check the result
 

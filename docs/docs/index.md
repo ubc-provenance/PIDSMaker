@@ -55,7 +55,7 @@ pip install pidsmaker
 pidsmaker orthrus CADETS_E3
 ```
 
-Requires Python 3.9–3.11 · [Installation guide](getting-started/installation.md)
+Python 3.11 to 3.13 · [Installation guide](getting-started/installation.md)
 { .pm-install__note }
 
 </div>
@@ -81,7 +81,7 @@ Requires Python 3.9–3.11 · [Installation guide](getting-started/installation.
 
     [:octicons-arrow-right-24: Provenance graphs](guide/background.md#provenance-graphs)
 
--   :lucide-network:{ .lg .middle } __Network__
+-   :lucide-network:{ .lg .middle } __Network__ <span class="pm-new">New</span>
 
     ---
 
@@ -123,8 +123,6 @@ PIDSMaker gives the community **one framework**, maintained in the open, that fi
     pidsmaker download --list          # all the datasets and their sizes
     ```
 
-    Runs on :fontawesome-brands-linux: Linux, ideally with an :simple-nvidia: NVIDIA GPU, for all datasets, and on :fontawesome-brands-apple: macOS (Apple Silicon), on CPU, for most datasets: 32 GB of RAM is ideal ([details](getting-started/installation.md#macos)).
-
 === ":lucide-sliders-horizontal: Make it yours"
 
     Override any argument from the CLI, or write a new YAML config that inherits from an existing system.
@@ -144,37 +142,37 @@ PIDSMaker gives the community **one framework**, maintained in the open, that fi
 
     ---
 
-    New to the field? Provenance and network graphs, GNNs and how graph-based IDSs detect attacks.
+    New to the field? Provenance and network graphs, and how graph-based IDSs learn to detect attacks.
 
 -   [:lucide-workflow:{ .lg .middle } __The pipeline__](guide/pipeline.md){ .pm-card-title }
 
     ---
 
-    Seven stages, from graph construction to triage, with caching of every intermediate result.
+    Seven stages, from graph construction to triage, each cached on disk.
 
 -   [:lucide-shield:{ .lg .middle } __Systems & datasets__](guide/systems.md){ .pm-card-title }
 
     ---
 
-    All the systems side by side, and the provenance and network [datasets](guide/datasets.md) with their attacks and ground truth.
+    The systems side by side, and the [datasets](guide/datasets.md) with their attacks and ground truth.
 
 -   [:lucide-target:{ .lg .middle } __Evaluation__](guide/evaluation.md){ .pm-card-title }
 
     ---
 
-    Node, edge, time-window, queue and host-level detection, thresholds, and metrics such as ADP.
+    Node, edge, time-window and host-level detection, thresholds, and metrics such as ADP.
 
--   [:lucide-graduation-cap:{ .lg .middle } __Build your own system__](guide/tutorial.md){ .pm-card-title }
-
-    ---
-
-    Combine existing components with a custom encoder, then run it on provenance and network data.
-
--   :lucide-flask-conical:{ .lg .middle } __Features__
+-   [:lucide-trophy:{ .lg .middle } __Leaderboard__](guide/leaderboard.md){ .pm-card-title } <span class="pm-new">New</span>
 
     ---
 
-    [Pretrained encoders](features/pretrained_encoders.md), [tuning & instability](features/tuning.md), [adversarial attacks](features/attacks.md), [triage](features/triage.md), and every argument in the [Reference](reference/cli.md).
+    Every system tuned and ranked on nine datasets, with the weights and commands to reproduce each result.
+
+-   [:lucide-graduation-cap:{ .lg .middle } __Build and extend__](guide/tutorial.md){ .pm-card-title }
+
+    ---
+
+    Write a new system, or use [pretrained encoders](features/pretrained_encoders.md), [tuning](features/tuning.md), [adversarial attacks](features/attacks.md) and [triage](features/triage.md).
 
 </div>
 

@@ -5,7 +5,7 @@ description: Run the existing provenance-based and network IDSs on the supported
 
 # Quickstart
 
-This page shows how to run the existing systems, provenance-based (PIDSs) and network (NIDSs), change their arguments from the command line, and find their results.
+Run the existing systems, provenance-based (PIDSs) and network (NIDSs), change their arguments, and find their results.
 { .lead }
 
 !!! note "Before you start"
@@ -13,34 +13,26 @@ This page shows how to run the existing systems, provenance-based (PIDSs) and ne
 
 ## Your first run
 
-Every run takes the same two positional arguments, a **system** and a **dataset**:
+Every run takes two positional arguments, a **system** and a **dataset**:
 
 ```shell
 pidsmaker SYSTEM DATASET [--arg=value ...]
 ```
 
-From a clone of the repository, `python pidsmaker/main.py SYSTEM DATASET [--arg=value ...]` is equivalent.
-
 `SYSTEM`
-:   The name of a YAML file in `config/`, which describes the full pipeline of a system:
+:   The name of a YAML config in `config/`, which describes the full pipeline of a system ([compare them](../guide/systems.md)):
 
-    - <span class="pm-family pm-family--prov">Provenance</span> `velox` `orthrus` `kairos` `magic` `flash` `nodlink` `rcaid` `threatrace` `ocrapt`
+    - <span class="pm-family pm-family--prov">Provenance</span> `velox` `orthrus` `kairos` `magic` `flash` `nodlink` `rcaid` `threatrace` `ocrapt` `prographer` `shadewatcher`
     - <span class="pm-family pm-family--net">Network</span> `euler` `argus` `jbeil` `lares` `egraphsage` `anomal_e`
     - or [your own](../guide/tutorial.md).
 
-    See [Systems](../guide/systems.md) for a comparison.
-
 `DATASET`
-:   A dataset defined in `DATASET_DEFAULT_CONFIG` in `pidsmaker/config/config.py`, which maps it to its database, a folder of Parquet files [downloaded](installation.md#2-download-the-datasets) the first time the dataset is used:
+:   A dataset, [downloaded](installation.md#2-download-the-datasets) on first use ([details](../guide/datasets.md)):
 
     - <span class="pm-family pm-family--prov">Provenance</span> `CADETS_E3` `THEIA_E3` `CLEARSCOPE_E3` `FIVEDIRECTIONS_E3` `TRACE_E3` `CADETS_E5` `THEIA_E5` `CLEARSCOPE_E5` `FIVEDIRECTIONS_E5` `TRACE_E5` `optc_h201` `optc_h501` `optc_h051` `ATLASV2_EDR` `CARBANAKV2_EDR`
     - <span class="pm-family pm-family--net">Network</span> `LANL` `OPTC_NET`
 
-    See [Datasets](../guide/datasets.md).
-
-Any system runs on both kinds of datasets, with [a few exceptions](../guide/systems.md#running-across-families).
-
-For example:
+Any system runs on both kinds of datasets, with [a few exceptions](../guide/systems.md#running-across-families). For example:
 
 <div class="pm-families" markdown>
 
@@ -62,7 +54,7 @@ For example:
 
 </div>
 
-The content of the config (e.g. `config/velox.yml`) is parsed and checked against the arguments available in `TASK_ARGS` (`pidsmaker/config/config.py`), then the [seven stages of the pipeline](../guide/pipeline.md) run one after the other.
+PIDSMaker loads the config (e.g. `config/velox.yml`), applies your arguments, and runs the [seven stages of the pipeline](../guide/pipeline.md) one after the other. From a clone of the repository, `python pidsmaker/main.py SYSTEM DATASET` is equivalent, without the settings of [reproducible runs](../reference/cli.md#reproducibility).
 
 ## Ways to run
 
@@ -84,18 +76,16 @@ The content of the config (e.g. `config/velox.yml`) is parsed and checked agains
 
 === "Background + W&B"
 
-    Recommended for research and for running several experiments in parallel. The run continues after you close the terminal or log out, and logs to W&B. The command prints the log file of the run, in the current folder:
+    Recommended for research and for running several experiments in parallel. The run continues after you close the terminal or log out, and logs to W&B. The command prints the path of its log file, in the current folder:
 
     ```shell
     pidsmaker SYSTEM DATASET --wandb --background
     tail -f pidsmaker_SYSTEM_DATASET_*.log   # follow the logs
     ```
 
-All runs of `pidsmaker` are reproducible: it sets `PYTHONHASHSEED=0` (sets of strings are iterated in the same order) and `CUBLAS_WORKSPACE_CONFIG=:4096:8` (for the deterministic algorithms of CUDA), unless you set them yourself. `python pidsmaker/main.py` does not.
-
 ## Change arguments
 
-Every argument of the YAML config can be overridden from the command line, using its dotted path. CLI arguments always take precedence over the YAML file:
+Every argument of the YAML config can be overridden from the command line with its dotted path. Command-line arguments take precedence over the YAML file:
 
 <div class="pm-families" markdown>
 
@@ -117,7 +107,7 @@ Every argument of the YAML config can be overridden from the command line, using
 
 </div>
 
-Components can be swapped the same way. For example, Orthrus with doc2vec instead of word2vec, and 3 GraphSAGE layers instead of 2 attention layers:
+Components are swapped the same way. For example, Orthrus with doc2vec instead of word2vec, and 3 GraphSAGE layers instead of 2 attention layers:
 
 ```shell
 pidsmaker orthrus CADETS_E3 \
@@ -127,10 +117,31 @@ pidsmaker orthrus CADETS_E3 \
   --training.encoder.sage.num_layers=3
 ```
 
-All arguments are listed in the [Reference](../reference/tasks.md). The flags that are not part of the YAML config (`--wandb`, `--cpu`, `--force_restart`...) are listed in [Command line](../reference/cli.md).
+To keep a variant, write it as a new config in `config/` ([installed from source](installation.md#1-install-pidsmaker)). `_include_yml` inherits from an existing system, so the file only holds what changes. For example, MAGIC with node type prediction and the threshold of NodLink:
+
+```yaml title="config/my_system.yml"
+_include_yml: magic
+
+training:
+  decoder:
+    used_methods: predict_node_type
+    predict_node_type:
+      node_mlp:
+        architecture_str: linear(0.5) | relu
+
+evaluation:
+  node_evaluation:
+    threshold_method: nodlink
+```
+
+```shell
+pidsmaker my_system CADETS_E3
+```
+
+All arguments are listed in the [Reference](../reference/tasks.md). The flags that are not part of the config (`--wandb`, `--cpu`, `--force_restart`...) are listed in [Command line](../reference/cli.md).
 
 !!! tip "Re-running is cheap"
-    Each task of the pipeline is cached on disk under a hash of its arguments. When you change `--training.lr`, graph construction and featurization are reused and only training and evaluation run again. See [Pipeline](../guide/pipeline.md#caching-of-tasks).
+    Each task of the pipeline is cached on disk under a hash of its arguments. When you change `--training.lr`, graph construction and featurization are reused, and only training and evaluation run again. See [Caching of tasks](../guide/pipeline.md#caching-of-tasks).
 
 ## GPU or CPU
 
@@ -142,19 +153,17 @@ pidsmaker velox CADETS_E3 --cpu
 
 ## Results
 
-At the end of the `evaluation` task, metrics are printed in the logs and, with `--wandb`, sent to W&B with the figures (score distributions, detected attacks...). The main metrics are:
+At the end of the `evaluation` task, the metrics are printed in the logs and, with `--wandb`, sent to W&B with figures (score distributions, detected attacks...). The main ones:
 
 | Metric | Meaning |
 |---|---|
-| `precision`, `recall`, `fscore`, `mcc` | Classification of nodes (or edges, time windows) as malicious, with the threshold chosen on the validation set |
+| `precision`, `recall`, `fscore`, `mcc` | Classification of the samples as malicious, with the threshold chosen on validation data |
 | `tp`, `fp`, `tn`, `fn` | Confusion matrix |
 | `ap`, `auc` | Average precision and ROC AUC of the anomaly scores, independent of the threshold |
-| `adp_score` | Attack Detection Precision: area under the curve of the percentage of attacks detected against precision. It rewards systems that detect every attack with few false positives |
-| `discrimination` | Margin between the highest score of each attack and the mean of the 10 highest benign scores (normalized scores), averaged over attacks. Positive when attacks stand out |
+| `adp_score` | Attack Detection Precision: 1.0 when every attack is detected before any false positive |
+| `discrimination` | How far the attacks stand out from the most suspicious benign samples |
 
-Provenance systems classify nodes by default, network systems edges (authentications or flows). How samples are labeled, how thresholds are chosen and how each metric is computed is explained in [Evaluation & labeling](../guide/evaluation.md).
-
-All files produced by a run are written in the artifact folder: `$PIDSMAKER_ARTIFACT_DIR` if it is set, else `/home/artifacts/` if this folder exists, else `artifacts/` in the working directory. Use `--artifact_dir` to change it for a run (see [Where files are stored](installation.md#paths)).
+Provenance systems classify nodes by default, network systems edges (authentications or flows). How samples are labeled, how thresholds are chosen and how each metric is computed is explained in [Evaluation & labeling](../guide/evaluation.md). All the files of a run are written to the artifact folder (see [Where files are stored](installation.md#paths)).
 
 ## Next steps
 
@@ -176,19 +185,19 @@ All files produced by a run are written in the artifact folder: `$PIDSMAKER_ARTI
 
     [:octicons-arrow-right-24: Systems](../guide/systems.md)
 
--   :lucide-graduation-cap:{ .lg .middle } __Build your own system__
+-   :lucide-trophy:{ .lg .middle } __See how they rank__
 
     ---
 
-    Write a new encoder and a new YAML config, and evaluate them.
+    Every system tuned on nine datasets, with the commands and weights of each result.
 
-    [:octicons-arrow-right-24: Tutorial](../guide/tutorial.md)
+    [:octicons-arrow-right-24: Leaderboard](../guide/leaderboard.md)
 
 -   :lucide-flask-conical:{ .lg .middle } __Measure instability__
 
     ---
 
-    Run each system several times and report the mean and standard deviation.
+    Run a system several times and report the mean and standard deviation.
 
     [:octicons-arrow-right-24: Instability](../features/instability.md)
 
@@ -199,5 +208,13 @@ All files produced by a run are written in the artifact folder: `$PIDSMAKER_ARTI
     Grid, random or Bayesian sweeps with W&B.
 
     [:octicons-arrow-right-24: Hyperparameter tuning](../features/tuning.md)
+
+-   :lucide-graduation-cap:{ .lg .middle } __Build your own system__
+
+    ---
+
+    Write a new encoder and a new YAML config, and evaluate them.
+
+    [:octicons-arrow-right-24: Tutorial](../guide/tutorial.md)
 
 </div>

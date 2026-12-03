@@ -5,16 +5,16 @@ description: The provenance datasets (DARPA TC E3/E5, OpTC, ATLASv2, CARBANAKv2)
 
 # Datasets
 
-PIDSMaker supports the public datasets most used in research on graph-based intrusion detection, of two kinds: **provenance datasets**, the system events recorded inside hosts, and **network datasets**, the authentications or flows between the hosts of a network. Every [system](systems.md) runs on both kinds, with [a few exceptions](systems.md#running-across-families). This page describes each dataset, its attack scenarios and its ground truth.
+PIDSMaker supports the public datasets most used in research on graph-based intrusion detection, of two kinds: **provenance datasets**, the system events recorded inside hosts, and **network datasets**, the authentications or flows between the hosts of a network. This page describes each dataset, its attack scenarios and its ground truth. Run any [system](systems.md) on a dataset by its name, e.g. `pidsmaker velox THEIA_E3`.
 { .lead }
 
 ## Overview
 
-Nodes and events are counted in the database of each dataset, before graph construction. Size is the size of its Parquet files, [downloaded](../getting-started/installation.md#2-download-the-datasets) with `pidsmaker download` and read in place.
+Nodes and events are counted in each dataset, before graph construction. Size is the size of its Parquet files, [downloaded](../getting-started/installation.md#2-download-the-datasets) with `pidsmaker download` and read in place.
 
 ### Provenance { .pm-h-prov }
 
-Nodes are processes, files and netflows, edges are system events, and the ground truth lists the attack nodes. The preprocessed datasets are [downloaded](../getting-started/installation.md#2-download-the-datasets) from Hugging Face.
+Nodes are processes, files and netflows, edges are system events, and the ground truth lists the attack nodes.
 
 | Dataset | OS | Attacks | Nodes | Events | Size (GB) |
 |---|---|--:|--:|--:|--:|
@@ -56,14 +56,12 @@ Nodes are processes, files and netflows, edges are system events, and the ground
 
 ### Network { .pm-h-net }
 
-Nodes are hosts, edges are authentications or network flows, and malicious events are labelled in the database. The databases are [built from the preprocessed files of LARES](../getting-started/from-scratch.md), and downloaded like the provenance datasets.
+Nodes are hosts, edges are authentications or network flows, and malicious events are labelled in the dataset. Both are built from the preprocessed files of [LARES](https://github.com/TristanBilot/lares).
 
 | Dataset | Events | Hosts | Malicious events | Size (GB) |
 |---|---|--:|---|--:|
 | LANL | 49.3M NTLM authentications | 15,610 | 705 | 0.40 |
-| OPTC_NET | 1.86B network flows (1.12B FLOW START) | 625 | 5,165 (1,015 FLOW START)¹ | 11.8 |
-
-¹ With the labels of LARES propagated to all the records of malicious flows (default); 2,370 (115 FLOW START) with the labels of LARES as they are (see [OPTC_NET](#optc_net)).
+| OPTC_NET | 1.86B network flows (1.12B FLOW START) | 625 | 5,165 (1,015 FLOW START), see [labels](#optc_net) | 11.8 |
 
 ## Provenance datasets { .pm-h-prov }
 
@@ -88,10 +86,6 @@ FreeBSD host with Nginx server exploitation.
 | 1 | 40 min | Nginx re-exploited to deploy Drakon and MicroAPT implants under random names (`tmux`, `minions`, `sendmail`). Privilege escalation failed; MicroAPT ran unprivileged for port scanning. |
 | 2 | 13 min | Nginx re-exploited to deploy new Drakon implant with root privileges. Multiple failed `sshd` injection attempts using renamed `libdrakon` copies. |
 
-```shell
-pidsmaker SYSTEM CADETS_E3
-```
-
 ##### THEIA_E3
 
 Ubuntu host with Firefox exploitation.
@@ -101,10 +95,6 @@ Ubuntu host with Firefox exploitation.
 | 0 | 50 min | Malicious Firefox extension dropped Drakon implant. MicroAPT staged under `/var/log/mail`, connected to C2 for control and network scanning. |
 | 1 | 30 min | Firefox exploited to drop Drakon implant as `/home/admin/clean` with root privileges, then copied as `profile`. Both connected to C2 server. |
 
-```shell
-pidsmaker SYSTEM THEIA_E3
-```
-
 ##### CLEARSCOPE_E3
 
 Android device with Firefox exploitation.
@@ -112,10 +102,6 @@ Android device with Firefox exploitation.
 | Attack id | Duration | Description |
 |---|----------|-------------|
 | 0 | 54 min | Firefox exploited via malicious website. Drakon implant installed and elevated, but module loading failed. Persistent C2 connection maintained. |
-
-```shell
-pidsmaker SYSTEM CLEARSCOPE_E3
-```
 
 ##### TRACE_E3
 
@@ -127,10 +113,6 @@ Ubuntu host with Firefox and Pine e-mail client exploitation.
 | 1 | 15 min | Phishing e-mail exploiting a backdoored Pine client that auto-runs attachments. A first `tcexec` executable failed on a missing library, so MicroAPT was re-sent as `tcexec` and ran when the e-mail was opened. It connected to C2 and port-scanned the network; attempts to spawn a shell failed. |
 | 2 | 12 min | Drakon implant dropped to `/tmp/ztmp` via the malicious password-manager Firefox extension and run with user privileges (labelled *Pine Backdoor w/ Drakon Dropper* in the DARPA report). Injection into `sshd` and privilege escalation failed, so MicroAPT was executed from disk: it connected to C2, port-scanned the network (no open ports found) and ran netrecon. |
 
-```shell
-pidsmaker SYSTEM TRACE_E3
-```
-
 ##### FIVEDIRECTIONS_E3
 
 Windows 10 host with Firefox and Excel macro exploitation.
@@ -139,10 +121,6 @@ Windows 10 host with Firefox and Excel macro exploitation.
 |---|----------|-------------|
 | 0 | 42 min | Firefox exploited by browsing to `www.cnpc.com.cn` after repeated crashes, loading Drakon in memory with a C2 connection. Netrecon module run and its output exfiltrated, then several documents (`.rtf`, `.docx`, `.xlsx`) read and exfiltrated from the user's documents directory. Access lost when the netrecon UDP exfiltration failed. |
 | 1 | 37 min | Phishing e-mail with a `BoviaBenefitsOE.xlsm` attachment carrying an encoded PowerShell command. The macro did not fire automatically, so the user ran the command manually: it downloaded `update.ps1` from `208.75.117.5` and opened a powercat reverse shell, which the attacker used to read the hosts file and personal files. |
-
-```shell
-pidsmaker SYSTEM FIVEDIRECTIONS_E3
-```
 
 #### Engagement 5 (E5), May 2019
 
@@ -157,10 +135,6 @@ FreeBSD host with Nginx server exploitation.
 | 0 | 41 min | Nginx exploited with a malformed HTTP POST on the second attempt, loading Drakon APT in memory with a C2 connection to `4.21.51.250:80`. The attacker retrieved the hostname and username before the connection was unexpectedly lost. |
 | 1 | 5h18 | Nginx re-exploited on both CADETS hosts. A first attempt called back to the wrong C2 listener, so C2 was moved to a pivot host (`128.55.12.233:80`). Drakon ran `hostname` and `whoami` and exfiltrated `/etc/passwd` from both hosts; the C2 connections were left open for the rest of the day. |
 
-```shell
-pidsmaker SYSTEM CADETS_E5
-```
-
 ##### THEIA_E5
 
 Ubuntu host with Firefox exploitation.
@@ -168,10 +142,6 @@ Ubuntu host with Firefox exploitation.
 | Attack id | Duration | Description |
 |---|----------|-------------|
 | 0 | 19 min | Firefox exploited via malicious website. Root gained with BinFmt-Elevate, Drakon shellcode injected into `sshd`, persistence file created, C2 access maintained. |
-
-```shell
-pidsmaker SYSTEM THEIA_E5
-```
 
 ##### CLEARSCOPE_E5
 
@@ -182,10 +152,6 @@ Android device with APK-based attacks.
 | 0 | 41 min | Malicious `appstarter` APK loaded MicroAPT. Elevate driver installed for privilege escalation. Sensitive databases exfiltrated (calllog, calendar, SMS) and screenshot captured. |
 | 1 | 8 min | MicroAPT deployed directly via adb shell after APK dropper failed. Privilege escalation via BinFmt Elevate driver, then file exfiltration. |
 
-```shell
-pidsmaker SYSTEM CLEARSCOPE_E5
-```
-
 ##### TRACE_E5
 
 Ubuntu host with Firefox exploitation. A second attempt on May 17 with the Azazel `LD_PRELOAD` rootkit never established C2 and is not labelled.
@@ -193,10 +159,6 @@ Ubuntu host with Firefox exploitation. A second attempt on May 17 with the Azaze
 | Attack id | Duration | Description |
 |---|----------|-------------|
 | 0 | 1h28 | Firefox exploited via the hijacked `www.yale.edu` website, Drakon APT connected to C2. Root gained with the BinFmt-Elevate driver (installed beforehand as benign activity), then Drakon injected into `sshd` with the new ptrace-based `inject2` technique, opening further C2 connections used to read `/etc/passwd` and `/etc/shadow`. |
-
-```shell
-pidsmaker SYSTEM TRACE_E5
-```
 
 ##### FIVEDIRECTIONS_E5
 
@@ -209,10 +171,6 @@ Windows 10 hosts with Firefox exploitation.
 | 2 | 11 min | Firefox backdoor triggered over DNS to `xx--ls8h.com`; Drakon APT downloaded, executed and connected to C2. Privileges escalated to SYSTEM with the File System Filter elevate driver (triggered by opening a non-existent file), then host, network and `passwd` files exfiltrated. |
 | 3 | 6 min | Follow-up to the Application Verifier persistence set up on May 16 (an unused date), which injects `drakon.dll` into every new Firefox process. A C2 connection from a fresh Firefox launch was used to escalate to SYSTEM with the File System Filter driver and exfiltrate the hosts file. |
 
-```shell
-pidsmaker SYSTEM FIVEDIRECTIONS_E5
-```
-
 ### DARPA OpTC
 
 Windows enterprise environment with realistic APT scenarios. [:lucide-external-link: Official repository](https://github.com/FiveDirections/OpTC-data)
@@ -223,29 +181,17 @@ Windows enterprise environment with realistic APT scenarios. [:lucide-external-l
 |---|----------|-------------|
 | 0 | 1h58 | PowerShell Empire stager executed with elevated access. Mimikatz used for credential theft, registry persistence set, recon performed, then pivoted to other hosts via WMI. |
 
-```shell
-pidsmaker SYSTEM optc_h201
-```
-
 #### optc_h501
 
 | Attack id | Duration | Description |
 |---|----------|-------------|
 | 0 | 5h01 | Phishing email launched PowerShell Empire stager. Escalated via DeathStar, WMI persistence established, RDP tunneling and file exfiltration performed, then pivoted to other hosts. |
 
-```shell
-pidsmaker SYSTEM optc_h501
-```
-
 #### optc_h051
 
 | Attack id | Duration | Description |
 |---|----------|-------------|
 | 0 | 3h56 | Malicious Notepad++ update installed Meterpreter. Escalated to SYSTEM, migrated into LSASS for Mimikatz credential theft, established persistence, timestomped files, added admin account for RDP. |
-
-```shell
-pidsmaker SYSTEM optc_h051
-```
 
 ### ATLASv2
 
@@ -266,10 +212,6 @@ pidsmaker SYSTEM optc_h051
 | m5 | 30 min | CVE-2017-0199 Microsoft Word OLE2 link exploit on h1 with lateral movement to h2. PDFs exfiltrated from both hosts. |
 | m6 | 33 min | CVE-2017-11882 Microsoft Word memory corruption exploit on h1 with lateral movement to h2 via poisoned HTTP server. PDFs exfiltrated. |
 
-```shell
-pidsmaker SYSTEM ATLASV2_EDR
-```
-
 ### CARBANAKv2
 
 [:lucide-file-text: Paper](https://www.ndss-symposium.org/wp-content/uploads/prism2026-12.pdf) · Multi-host testbed comprising four Windows 10 workstations (h1–h4), a CentOS 7 Linux fileserver (fs), and a Windows 10 Server AD domain controller (dc). Benign activity was generated by four graduate students using the machines as their primary workstations. The provided data is Carbon Black Cloud EDR telemetry.
@@ -279,10 +221,6 @@ pidsmaker SYSTEM ATLASV2_EDR
 | Attack id | Duration | Description |
 |---|----------|-------------|
 | 0 | 10 days | MITRE Carbanak APT emulation. Attacker compromises h1 (Apr 30) via WScript-based Carbanak implant (`TransBaseOdbcDriver.js`). Pivots to Linux fileserver fs and then Windows AD domain controller dc via lateral movement (May 2). Subsequently spreads to h2, h3, and h4 (May 7–10), establishing persistence across all hosts. |
-
-```shell
-pidsmaker SYSTEM CARBANAKV2_EDR
-```
 
 ### PROVENANCE_BENIGN
 
@@ -295,9 +233,9 @@ The dates of `PROVENANCE_BENIGN` in `DATASET_DEFAULT_CONFIG` (`pidsmaker/config/
 
 ## Network datasets { .pm-h-net }
 
-Network datasets record the communications between the hosts of an enterprise network, authentications or flows, during benign activity and a red team campaign. Their single node type is the host, and their events carry attributes (logon types, ports, protocols, sizes...) that become edge features (`batching.edge_features=edge_attrs`). Both are described by a schema in `pidsmaker/config/schemas.py`, and both are built from the preprocessed files of [LARES](https://github.com/TristanBilot/lares) (see [Building datasets from scratch](../getting-started/from-scratch.md)).
+Network datasets record the communications between the hosts of an enterprise network, authentications or flows, during benign activity and a red team campaign. Their single node type is the host, and their events carry attributes (logon types, ports, protocols, sizes...) that become edge features (`batching.edge_features=edge_attrs`). Each is described by a schema in `pidsmaker/config/schemas.py`.
 
-Malicious events are labelled in the database (`label` column), so the ground truth is event-level: the evaluation labels each edge with its events. Models are trained and validated on benign events only: `construction.benign_training` (on by default) drops the malicious events of the train and val dates, which has no effect when they have none (as for LANL and OPTC_NET).
+Malicious events are labelled in the dataset (`label` column), so the ground truth is event-level: the evaluation labels each edge with its events. Models are trained and validated on benign events only: `construction.benign_training` (on by default) drops the malicious events of the train and val dates, which has no effect when they have none (as for LANL and OPTC_NET).
 
 ### [LANL](https://csr.lanl.gov/data/cyber1/)
 
@@ -305,21 +243,13 @@ The "Comprehensive, Multi-Source Cyber-Security Events" dataset of the Los Alamo
 
 LANL timestamps are seconds from an undisclosed origin, mapped to UTC dates such that the first red team event happens on 2015-01-03. Models are trained on 2015-01-01, validated on 2015-01-02 and tested from 2015-01-03 to 2015-01-30. The root source of the attack is host `9660`.
 
-```shell
-pidsmaker SYSTEM LANL
-```
-
 ### OPTC_NET
 
 The network flows of all the hosts of [DARPA OpTC](https://github.com/FiveDirections/OpTC-data) (eCAR `FLOW START` and `FLOW MESSAGE` events), from 2019-09-16 to 2019-09-25. Edges are flows, with the source and destination ports (grouped by service and range), the protocol and the size of messages as attributes. As in LARES and Argus, only FLOW START events are used by default (`construction.operations`). Models are trained from 2019-09-16 to 2019-09-21, validated on 2019-09-22 and tested from 2019-09-23 to 2019-09-25 (malicious flows happen on 2019-09-23 and 2019-09-24). The root sources of the attacks are hosts `201`, `402` and `501`.
 
-LARES labels only some of the records of each malicious flow (a flow has FLOW START and FLOW MESSAGE events, recorded by the hosts at both ends). By default, the database labels malicious all the records of a malicious flow (same 5-tuple in the same LARES file): 1,015 malicious FLOW START events instead of the 115 of LARES. The labels of LARES are kept by building the database with `--no_label_propagation` (see [Building datasets from scratch](../getting-started/from-scratch.md#4-fill-the-database), tab *OpTC flows*)). Euler and Argus use another preprocessing and labelling of OpTC (IP addresses as nodes, including external hosts, and all the events of compromised hosts as malicious), so their results on OpTC are not comparable.
+**Labels.** A flow is recorded several times in OpTC (FLOW START and FLOW MESSAGE events, by the hosts at both ends), and LARES labels only some of these records: e.g. in the lateral movement of 2019-09-24, the FLOW MESSAGE events of 561 flows are malicious but the FLOW START of only 56 of them. The dataset labels malicious all the records of a malicious flow (same 5-tuple, in either direction, in the same LARES file): 5,165 malicious events (1,015 FLOW START) instead of the 2,370 (115 FLOW START) of LARES. To keep the labels of LARES, [build the dataset](../getting-started/from-scratch.md#4-build-the-dataset) with `--no_label_propagation`. Euler and Argus use another preprocessing and labelling of OpTC (IP addresses as nodes, including external hosts, and all the events of compromised hosts as malicious), so their results on OpTC are not comparable.
 
 99.9% of the FLOW START events are NetBIOS, LLMNR and SSDP broadcasts and multicasts and ICMPv6 neighbor discovery, which link each host to most hosts in every time window. They are dropped by default (`construction.drop_noise_events`, which has no effect on other datasets); set `construction.drop_noise_events=False` to keep them, as LARES does. The OpTC hyperparameters of LARES (30 min windows, α = 5, β = 30) and the 6 min snapshots of Argus are loaded with `--tuned` (`config/tuned_baselines/optc_net/`).
-
-```shell
-pidsmaker SYSTEM OPTC_NET
-```
 
 ## Train, validation and test splits
 
@@ -329,16 +259,19 @@ Each dataset is split by day, as defined by `train_dates`, `val_dates` and `test
 - **Validation days**: benign activity only, used to pick the detection threshold.
 - **Test days**: benign activity and attacks, used for evaluation.
 
-On datasets with labelled events, `construction.benign_training` enforces it by dropping the malicious events of the train and validation days.
+<figure class="pm-split" markdown="0">
+<div class="pm-split__days" role="img" aria-label="Days of CADETS_E3, April 2 to 13, 2018: train on the 2nd to 5th and 7th to 9th, validation on the 10th, test on the 6th and 11th to 13th, with attacks on the 6th, 12th and 13th"><span class="pm-split__day pm-split__day--train">2</span><span class="pm-split__day pm-split__day--train">3</span><span class="pm-split__day pm-split__day--train">4</span><span class="pm-split__day pm-split__day--train">5</span><span class="pm-split__day pm-split__day--test pm-split__day--atk">6</span><span class="pm-split__day pm-split__day--train">7</span><span class="pm-split__day pm-split__day--train">8</span><span class="pm-split__day pm-split__day--train">9</span><span class="pm-split__day pm-split__day--val">10</span><span class="pm-split__day pm-split__day--test">11</span><span class="pm-split__day pm-split__day--test pm-split__day--atk">12</span><span class="pm-split__day pm-split__day--test pm-split__day--atk">13</span></div>
+<figcaption><span class="pm-split__key pm-split__key--train">train</span><span class="pm-split__key pm-split__key--val">validation</span><span class="pm-split__key pm-split__key--test">test</span><span class="pm-split__key pm-split__key--atk">attack</span><span class="pm-split__note">CADETS_E3, April 2 to 13, 2018</span></figcaption>
+</figure>
 
-The events of each day are then cut into time-window graphs during [construction](pipeline.md#the-stages).
+Test days need not be contiguous, and a test day can have no labelled attack. On datasets with labelled events, `construction.benign_training` drops the malicious events of the train and validation days. The events of each day are then cut into time-window graphs during [construction](pipeline.md#the-stages).
 
 ## Ground truth
 
 The two kinds of datasets are labelled differently:
 
 - **Provenance datasets** come with the list of the nodes involved in each attack, in files under `ground_truth/`. PIDSMaker ships several labelings of the DARPA TC attacks (`orthrus`, `reapr`, `threatrace`).
-- **Network datasets** label their events in the database. Malicious nodes are the endpoints of malicious events.
+- **Network datasets** label their events in the dataset. Malicious nodes are the endpoints of malicious events.
 
 See [Ground truth](evaluation.md#ground-truth) for how they are selected and how labels are assigned to nodes, edges and time windows.
 
@@ -391,4 +324,4 @@ DATASET_DEFAULT_CONFIG = {
 
 `schema` names a dataset schema of `SCHEMAS` in `pidsmaker/config/schemas.py` (`darpa_tc`, `optc`, `carbon_black_edr`, `lanl_auth`, `optc_flows`), from which the numbers of node and edge types are derived. A dataset in a new format needs a new schema, which describes the database tables of its node types, its edge types and the attributes of its events.
 
-Then follow the [database creation guide](../getting-started/from-scratch.md) to load your data, and add its ground truth under `ground_truth/` (or, with a schema that has a label column, label its events in the database, as the [network datasets](#network-datasets)). A dataset with labelled events, like `LANL`, sets `ground_truth_relative_path` and `attack_to_time_window` to empty lists, and can set `root_attack_nodes`, the root sources of its attacks used by the [host-centered evaluation](evaluation.md#host-centered-evaluation-lares).
+Then write the dataset as Parquet files, following the scripts of [Building datasets from scratch](../getting-started/from-scratch.md), and add its ground truth under `ground_truth/` (or, with a schema that has a label column, label its events in the dataset, as the [network datasets](#network-datasets)). A dataset with labelled events, like `LANL`, sets `ground_truth_relative_path` and `attack_to_time_window` to empty lists, and can set `root_attack_nodes`, the root sources of its attacks used by the [host-centered evaluation](evaluation.md#host-centered-evaluation-lares).

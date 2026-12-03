@@ -5,14 +5,14 @@ description: The pidsmaker command, its flags, the download of datasets, the env
 
 # Command line
 
-The `pidsmaker` command is the single entry point of the framework: it runs a system on a dataset, [downloads datasets](#downloading-datasets), and [runs benchmarks](../guide/run-benchmark.md) (`pidsmaker benchmark run|status|leaderboard|upload`). Besides the [task arguments](tasks.md), a run accepts the flags below, which control how it is executed rather than what it computes.
+The `pidsmaker` command is the single entry point of the framework: it runs a system on a dataset, [downloads datasets](#downloading-datasets), and [runs benchmarks](../guide/run-benchmark.md) (`pidsmaker benchmark run|status|leaderboard|merge|wandb|upload|specs`). Besides the [task arguments](tasks.md), a run accepts the flags below, which control how it is executed rather than what it computes.
 { .lead }
 
 ```shell
 pidsmaker SYSTEM DATASET [FLAGS] [--task.argument=value ...]
 ```
 
-From a clone of the repository, `python pidsmaker/main.py SYSTEM DATASET ...` is equivalent.
+From a clone of the repository, `python pidsmaker/main.py SYSTEM DATASET ...` is equivalent, without the environment of [reproducible runs](#reproducibility).
 
 | Positional | Description |
 |---|---|
@@ -27,11 +27,13 @@ Any argument from the [Reference](tasks.md) can be passed as `--task.argument=va
 |---|---|---|
 | `--force_restart TASK` | | Re-runs the pipeline from `TASK` (e.g. `featurization`), overwriting the cached outputs. See [Forcing a restart](../guide/pipeline.md#forcing-a-restart). |
 | `--restart_from_scratch` | off | Runs every task in a new folder with a random hash. Its outputs are deleted at the end of the run. |
+| `--background` | off | Runs detached from the terminal, with a log file (see [below](#running-in-the-background)). |
 | `--cpu` | off | Runs on CPU even if a GPU is available. |
+| `--from_weights` | off | Loads the weights of the detector and of the featurization from `weights/<system>/<dataset>/` in PIDSMaker (a clone installed from source) instead of training them, then evaluates them. See [Evaluate the published weights](../guide/leaderboard.md#evaluate-the-published-weights). |
 | `--save_for_viz` | off | Keeps the per-epoch checkpoints and test graphs needed by the [embedding visualizer](../features/visualization.md). |
 | `--save_graph_preprocessing` | off | Saves the preprocessed graphs on disk (heavy). |
 
-## Performance
+## Performance and outputs
 
 These flags don't change the results, nor the task hashes. See [Performance](../guide/pipeline.md#performance) and [Disk usage](../guide/pipeline.md#disk-usage).
 

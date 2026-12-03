@@ -25,12 +25,18 @@ The evaluation method is set with `evaluation.used_method`, and its options in t
 | | Provenance systems | Network systems |
 |---|---|---|
 | **Default evaluation** | `node_evaluation`: is each process, file or netflow part of an attack? | `edge_evaluation`: is each authentication or flow malicious? `host_two_stage_evaluation` reproduces the paper of LARES: which hosts are the sources of the attack, and which of their edges are malicious? |
-| **Ground truth** | Attack nodes, in [ground-truth files](#ground-truth) | Malicious events, [labelled in the database](#event-level-labels-network-datasets) |
+| **Ground truth** | Attack nodes, in [ground-truth files](#ground-truth) | Malicious events, [labelled in the dataset](#event-level-labels-network-datasets) |
 | **Reported epoch** | Best ADP (`best_adp`) | Chosen without labels (`best_val_score`, `last_epoch`), or best ADP for LARES |
 
 </div>
 
-See the [settings of each system](#settings-of-each-system).
+The evaluation and threshold of each system are in [Components at a glance](systems.md#components-at-a-glance). Any system can be evaluated differently from the command line, for example Kairos per time window:
+
+```shell
+pidsmaker kairos CADETS_E3 \
+  --evaluation.used_method=tw_evaluation \
+  --evaluation.tw_evaluation.threshold_method=max_val_loss
+```
 
 ## Evaluation granularities
 
@@ -72,7 +78,7 @@ The `provnet_lof_queue` method is not supported anymore.
 
 ### Host-centered evaluation (LARES)
 
-`host_two_stage_evaluation` reproduces the two-stage evaluation of the LARES paper, on edge-level losses. LARES uses `edge_evaluation` and `best_adp` by default, to be compared with the other systems; to reproduce its paper (e.g. on LANL or OPTC_NET), run:
+`host_two_stage_evaluation` reproduces the two-stage evaluation of the LARES paper, on edge-level losses. LARES uses `edge_evaluation` and `best_adp` by default, to be compared with the other systems; to reproduce its paper (α = 3 and β = 350 on LANL), run:
 
 ```shell
 pidsmaker lares LANL --evaluation.used_method=host_two_stage_evaluation --evaluation.best_model_selection=best_mcc
@@ -112,13 +118,13 @@ The files live under `ground_truth/<version>/<dataset>/`. Changing the version o
 
 - **Attacks.** Each dataset defines its attacks in `attack_to_time_window` (`DATASET_DEFAULT_CONFIG`, `pidsmaker/config/config.py`): one ground-truth file and one time range per attack. Attacks are what ADP and the per-attack metrics count.
 - **Node labels.** A node is malicious if it appears in any attack file. UUIDs of the ground truth that are not in the graphs are skipped, and counted in the logs.
-- **Window labels.** A time window is malicious if it contains a database event, inside an attack's time range, whose source or destination is an attack node.
+- **Window labels.** A time window is malicious if it contains an event of the dataset, inside an attack's time range, whose source or destination is an attack node.
 
 Selecting a version that has no file for the dataset fails with a clear error. See [`ground_truth/threatrace/README.md`](https://github.com/ubc-provenance/PIDSMaker/blob/main/ground_truth/threatrace/README.md) for the per-dataset ThreaTrace node counts.
 
 ### Event-level labels (network datasets)
 
-Datasets whose schema has a label column, such as [LANL and OPTC_NET](datasets.md#network-datasets), label their events in the database instead of shipping ground-truth files, and `ground_truth_version` has no effect on them. Edges carry the labels of their events (also after `merge_edges`), malicious nodes are the endpoints of malicious events, and, as these datasets define no `attack_to_time_window`, all malicious events form a single attack over the test period.
+Datasets whose schema has a label column, such as [LANL and OPTC_NET](datasets.md#network-datasets), label their events in the dataset instead of shipping ground-truth files, and `ground_truth_version` has no effect on them. Edges carry the labels of their events (also after `merge_edges`), malicious nodes are the endpoints of malicious events, and, as these datasets define no `attack_to_time_window`, all malicious events form a single attack over the test period.
 
 ## Thresholds
 
@@ -179,7 +185,7 @@ Every evaluated epoch is logged, and the metrics of the best one are reported, a
 | `best_discrimination` | Highest discrimination |
 | `best_ap@10` | Highest AP among the 10 highest scores, ties broken by discrimination |
 | `best_mcc` | Highest MCC, as in the code of LARES (with `host_two_stage_evaluation`) |
-| `best_val_score` | Highest score on validation data computed by the objective, without labels: the AUC + AP of link prediction on the validation edges with `predict_edge_contrastive` (Euler's early stopping) |
+| `best_val_score` | Highest score on validation data computed by the objective, without labels: the AUC + AP of link prediction on the validation edges with `predict_edge_contrastive` (Euler's early stopping), the opposite of the mean prediction error of the validation windows with `predict_snapshot_embedding` (ProGrapher) |
 | `last_epoch` | Last evaluated epoch, without labels |
 
 With `best_adp`, `best_discrimination` and `best_ap@10`, time-window evaluations, which have no ADP, use the highest AP. Queue evaluation uses the highest precision, then recall.
@@ -198,29 +204,5 @@ Results are written to the `precision_recall_dir/` folder of the evaluation task
 - `discrim_curve_*.png` and `distrib_*.png`: the distribution of scores per node type.
 
 Figures with one point per node or edge are slow to draw on large test sets: `evaluation.save_figures=False` skips them, and the metrics are computed either way. The network systems disable them by default.
-
-## Settings of each system
-
-| System | Evaluation | `threshold_method` | Clustering |
-|---|---|---|---|
-| Velox, Orthrus | `node_evaluation` | `max_val_loss` | |
-| Kairos | `node_evaluation` | `max_val_loss` | |
-| R-Caid | `node_evaluation` | `max_val_loss` | |
-| MAGIC | `node_evaluation` | `magic` | |
-| Flash | `node_evaluation` | `flash` | |
-| NodLink | `node_evaluation` | `nodlink` | |
-| ProGrapher | `tw_evaluation` (`node_evaluation` from its key indicators) | `max_val_loss` | |
-| ThreaTrace | `node_evaluation` | `threatrace` | |
-| OCR-APT | `node_evaluation` | `ocrapt` | |
-| Euler, Argus, Jbeil, LARES, E-GraphSAGE, Anomal-E | `edge_evaluation` (`both_nodes`) | `max_val_loss` | |
-| LARES (paper) | `host_two_stage_evaluation` | | k-means on the top host scores (α = 3) |
-
-Any system can be evaluated differently from the CLI, for example Kairos at the time-window level:
-
-```shell
-pidsmaker kairos CADETS_E3 \
-  --evaluation.used_method=tw_evaluation \
-  --evaluation.tw_evaluation.threshold_method=max_val_loss
-```
 
 All arguments are listed in the [Tasks reference](../reference/tasks.md#stage-6-evaluation).

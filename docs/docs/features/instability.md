@@ -5,33 +5,30 @@ description: Measure and reduce the run-to-run instability of provenance and net
 
 # Instability
 
-Systems trained with self-supervised learning, provenance-based (PIDSs) and network (NIDSs) alike, exhibit significant **instability**—that is, high sensitivity to training perturbations. Running the same configuration with different random seeds or minor hyperparameter changes often yields substantially different detection performance.
+Systems trained with self-supervised learning, provenance-based (PIDSs) and network (NIDSs) alike, are **unstable**: running the same config with another random seed, or with slightly different hyperparameters, often gives very different detection results.
+{ .lead }
 
-## Why are these systems unstable?
+Three factors contribute:
 
-Several factors contribute to this instability:
+- **Self-supervised learning.** Detectors model normal behavior without attack labels: small variations in what they learn as normal change what they flag.
+- **Random initialization** of the weights leads to different optimization trajectories.
+- **Stochastic training**: mini-batch and negative sampling, dropout...
 
-1. **Self-supervised learning**: Detectors are trained to model normal behavior without labeled attack data. Small variations in how "normal" is learned can dramatically affect what gets flagged as anomalous.
+For example, on LANL, whether LARES selects the root attacker in the first stage of its paper's evaluation depends on the seed and the epoch (see the header of `config/lares.yml`), and on `OPTC_NET`, label-free epoch selection picks a nearly arbitrary epoch (see [Systems](../guide/systems.md#results-and-reproducibility)).
 
-2. **Random initialization**: Neural network weights are randomly initialized, leading to different optimization trajectories.
-
-3. **Stochastic training**: Mini-batch sampling, negative sampling, dropout, and other stochastic elements introduce variability between runs.
-
-For example, on LANL, whether LARES selects the root attacker in the first stage of its paper's evaluation (`host_two_stage_evaluation`) depends on the seed and the epoch (see the header of `config/lares.yml`), and on `OPTC_NET`, label-free epoch selection picks a nearly arbitrary epoch (see [Systems](../guide/systems.md#results-and-reproducibility)).
+Each run is seeded, so the same command gives nearly the same results twice (the GPU kernels of most configs are not deterministic, `training.deterministic: False`). Instability shows across seeds: measure it before drawing conclusions.
 
 ## Measuring instability
 
-To quantify instability, PIDSMaker supports running a system multiple times and computing statistics across runs. Use the `--experiment=run_n_times` flag:
+`--experiment=run_n_times` runs the pipeline several times with the same config and different seeds, and reports statistics across runs:
 
 ```shell
 pidsmaker orthrus CADETS_E3 --wandb --background --experiment=run_n_times
 ```
 
-This executes the pipeline N times using the same configuration, with each run using a different random seed.
-
 ### Configuration
 
-Parameters are configured in `config/experiments/uncertainty/run_n_times.yml`:
+The experiment is defined in `config/experiments/uncertainty/run_n_times.yml`:
 
 ```yaml
 training_loop:
@@ -54,24 +51,17 @@ experiment:
 
 Any value can be overridden from the CLI, e.g. `--experiment.uncertainty.deep_ensemble.iterations=10`.
 
-!!! tip
-    Setting `restart_from: featurization` or `restart_from: training` saves time by reusing graph construction and transformation outputs across runs. Set it to the earliest stage where randomness is introduced.
+`restart_from: training` reuses the features of the first run and only varies the training seed (as the [Leaderboard](../guide/leaderboard.md)); `featurization` also varies the seed of the text embedding model.
 
 ### Reported metrics
 
-Upon completion, each metric is reported in three variants:
+Each metric is reported in three variants:
 
 | Suffix | Description |
 |--------|-------------|
 | `*_mean` | Mean value across all runs |
 | `*_std` | Standard deviation across runs |
 | `*_std_rel` | Relative standard deviation, in percent (100 × std / mean), useful for comparing instability across metrics with different scales |
-
-For example, if measuring precision score across 5 runs:
-
-- `precision_mean`: Average precision across runs
-- `precision_std`: Standard deviation of precision
-- `precision_std_rel`: Coefficient of variation, in percent (lower is more stable)
 
 The metrics of the runs with the lowest and highest ADP are also logged with the `_min` and `_max` suffixes, the best run is logged under the plain metric names, and all runs are saved in `uncertainty_exp/method_to_metrics.pkl` in the evaluation folder.
 
@@ -95,9 +85,6 @@ pidsmaker orthrus CADETS_E3 --wandb --background --experiment=run_n_times_hyperp
 
 To run a single method, write your own YAML in `config/experiments/uncertainty/` and pass its name to `--experiment`. All arguments are listed in the [Tasks reference](../reference/tasks.md#experiments).
 
-!!! note
-    The framework is deterministic by default, instability appears when running multiple iterations within a same run (e.g., with `run_n_times`).
-
 ## Reducing instability
 
 `training.stable_optim: True` trains the detector with an optimization setup designed to reduce the variance between runs:
@@ -114,14 +101,6 @@ pidsmaker orthrus CADETS_E3 --wandb --background --training.stable_optim=True --
 
 ## Recommendations
 
-Based on empirical observations:
-
-1. **Run multiple times**: We recommend running each configuration at least 3-5 times to get reliable performance estimates.
-
-2. **Report ranges**: When publishing results, report mean ± standard deviation rather than single-run numbers.
-
-3. **Use the best run**: For practical deployment, you may select the best-performing run from multiple attempts.
-
-
-!!! warning
-    A single run with good metrics may not be reproducible. Always validate important results with multiple runs.
+- Run each config at least 3 to 5 times, and report the mean and standard deviation rather than a single run.
+- Treat differences within a standard deviation as not significant.
+- Validate a single run with good metrics over several seeds before relying on it.
