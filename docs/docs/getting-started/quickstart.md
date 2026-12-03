@@ -24,8 +24,8 @@ From a clone of the repository, `python pidsmaker/main.py SYSTEM DATASET [--arg=
 `SYSTEM`
 :   The name of a YAML file in `config/`, which describes the full pipeline of a system:
 
-    - provenance: `velox`, `orthrus`, `kairos`, `magic`, `flash`, `nodlink`, `rcaid`, `threatrace`, `ocrapt`;
-    - network: `euler`, `argus`, `jbeil`, `lares`, `egraphsage`, `anomal_e`;
+    - <span class="pm-family pm-family--prov">Provenance</span> `velox` `orthrus` `kairos` `magic` `flash` `nodlink` `rcaid` `threatrace` `ocrapt`
+    - <span class="pm-family pm-family--net">Network</span> `euler` `argus` `jbeil` `lares` `egraphsage` `anomal_e`
     - or [your own](../guide/tutorial.md).
 
     See [Systems](../guide/systems.md) for a comparison.
@@ -33,8 +33,8 @@ From a clone of the repository, `python pidsmaker/main.py SYSTEM DATASET [--arg=
 `DATASET`
 :   A dataset defined in `DATASET_DEFAULT_CONFIG` in `pidsmaker/config/config.py`, which maps it to its database, a folder of Parquet files [downloaded](installation.md#2-download-the-datasets) the first time the dataset is used:
 
-    - provenance: `CADETS_E3`, `THEIA_E3`, `CLEARSCOPE_E3`, `FIVEDIRECTIONS_E3`, `TRACE_E3`, `CADETS_E5`, `THEIA_E5`, `CLEARSCOPE_E5`, `FIVEDIRECTIONS_E5`, `TRACE_E5`, `optc_h201`, `optc_h501`, `optc_h051`, `ATLASV2_EDR`, `CARBANAKV2_EDR`;
-    - network: `LANL`, `OPTC_NET`.
+    - <span class="pm-family pm-family--prov">Provenance</span> `CADETS_E3` `THEIA_E3` `CLEARSCOPE_E3` `FIVEDIRECTIONS_E3` `TRACE_E3` `CADETS_E5` `THEIA_E5` `CLEARSCOPE_E5` `FIVEDIRECTIONS_E5` `TRACE_E5` `optc_h201` `optc_h501` `optc_h051` `ATLASV2_EDR` `CARBANAKV2_EDR`
+    - <span class="pm-family pm-family--net">Network</span> `LANL` `OPTC_NET`
 
     See [Datasets](../guide/datasets.md).
 

@@ -1,0 +1,45 @@
+{#-
+  Page shown for any URL that does not exist: it offers ways back instead of a dead end.
+  Links go through the url filter, since this page is served at any path.
+-#}
+{% extends "main.html" %}
+{% block content %}
+  <h1>Page not found</h1>
+  <p class="lead">
+    This page does not exist, or it moved when the documentation was reorganized.
+    Search the documentation from the top of the page, or start from one of these pages.
+  </p>
+  <div class="grid cards pm-404">
+    <ul>
+      <li>
+        <p><a href="{{ 'getting-started/installation/' | url }}"><strong>Installation</strong></a></p>
+        <p>Install PIDSMaker with pip, or from source.</p>
+      </li>
+      <li>
+        <p><a href="{{ 'getting-started/quickstart/' | url }}"><strong>Quickstart</strong></a></p>
+        <p>Run a system on a dataset and find its results.</p>
+      </li>
+      <li>
+        <p><a href="{{ 'guide/leaderboard/' | url }}"><strong>Leaderboard</strong></a></p>
+        <p>Every system tuned and ranked on nine datasets.</p>
+      </li>
+      <li>
+        <p><a href="{{ 'guide/systems/' | url }}"><strong>Systems</strong></a> &middot; <a href="{{ 'guide/datasets/' | url }}"><strong>Datasets</strong></a></p>
+        <p>The intrusion detection systems and the datasets they run on.</p>
+      </li>
+      <li>
+        <p><a href="{{ 'reference/cli/' | url }}"><strong>Command line</strong></a></p>
+        <p>Every flag of the <code>pidsmaker</code> command.</p>
+      </li>
+      <li>
+        <p><a href="{{ 'community/faq/' | url }}"><strong>FAQ &amp; troubleshooting</strong></a></p>
+        <p>Answers to the common questions and errors.</p>
+      </li>
+    </ul>
+  </div>
+  <p>
+    Followed a link from this site? Please
+    <a href="{{ config.repo_url }}/issues/new?title=Broken%20link%20in%20the%20documentation">report it on GitHub</a>
+    so that we can fix it.
+  </p>
+{% endblock %}

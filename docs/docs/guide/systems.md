@@ -10,25 +10,25 @@ PIDSMaker reimplements state-of-the-art intrusion detection systems as YAML conf
 
 ## Supported systems
 
-| System | Data | Config | Venue | Paper |
-|---|---|---|---|---|
-| **Velox** | <span class="pm-family pm-family--prov">Provenance</span> | `velox` | <span class="pm-chip">USENIX Security 2025</span> | [:lucide-file-text: Paper](https://tfjmp.org/publications/2025-usenixsec-2.pdf) |
-| **Orthrus** | <span class="pm-family pm-family--prov">Provenance</span> | `orthrus` | <span class="pm-chip">USENIX Security 2025</span> | [:lucide-file-text: Paper](https://www.usenix.org/system/files/conference/usenixsecurity25/sec25cycle1-prepub-103-jiang-baoxiang.pdf) |
-| **OCR-APT** | <span class="pm-family pm-family--prov">Provenance</span> | `ocrapt` | <span class="pm-chip">ACM CCS 2025</span> | [:lucide-file-text: Paper](https://arxiv.org/pdf/2510.15188) |
-| **R-Caid** | <span class="pm-family pm-family--prov">Provenance</span> | `rcaid` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://gangw.web.illinois.edu/rcaid-sp24.pdf) |
-| **Flash** | <span class="pm-family pm-family--prov">Provenance</span> | `flash` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://dartlab.org/assets/pdf/flash.pdf) |
-| **Kairos** | <span class="pm-family pm-family--prov">Provenance</span> | `kairos` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://arxiv.org/pdf/2308.05034) |
-| **MAGIC** | <span class="pm-family pm-family--prov">Provenance</span> | `magic` | <span class="pm-chip">USENIX Security 2024</span> | [:lucide-file-text: Paper](https://www.usenix.org/system/files/usenixsecurity24-jia-zian.pdf) |
-| **NodLink** | <span class="pm-family pm-family--prov">Provenance</span> | `nodlink` | <span class="pm-chip">NDSS 2024</span> | [:lucide-file-text: Paper](https://arxiv.org/pdf/2311.02331) |
-| **ProGrapher** | <span class="pm-family pm-family--prov">Provenance</span> | `prographer` | <span class="pm-chip">USENIX Security 2023</span> | [:lucide-file-text: Paper](https://www.usenix.org/system/files/usenixsecurity23-yang-fan.pdf) |
-| **ThreaTrace** | <span class="pm-family pm-family--prov">Provenance</span> | `threatrace` | <span class="pm-chip">IEEE TIFS 2022</span> | [:lucide-file-text: Paper](https://arxiv.org/pdf/2111.04333) |
-| **ShadeWatcher** | <span class="pm-family pm-family--prov">Provenance</span> | `shadewatcher` | <span class="pm-chip">IEEE S&P 2022</span> | [:lucide-file-text: Paper](https://jun-zeng.github.io/file/shadewatcher_paper.pdf) |
-| **LARES** | <span class="pm-family pm-family--net">Network</span> | `lares` | <span class="pm-chip">ACSAC 2026</span> | [:lucide-file-text: Paper](https://ora.ox.ac.uk/objects/uuid:07b7d2a5-91f8-4c37-a90c-4ca615b428a7/files/ss7526g13z) |
-| **Argus** | <span class="pm-family pm-family--net">Network</span> | `argus` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://doi.org/10.1109/SP54263.2024.00012) |
-| **Jbeil** | <span class="pm-family pm-family--net">Network</span> | `jbeil` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://doi.org/10.1109/SP54263.2024.00009) |
-| **Euler** | <span class="pm-family pm-family--net">Network</span> | `euler` | <span class="pm-chip">NDSS 2022</span> | [:lucide-file-text: Paper](https://doi.org/10.14722/ndss.2022.24107) |
-| **E-GraphSAGE** | <span class="pm-family pm-family--net">Network</span> | `egraphsage` | <span class="pm-chip">IEEE/IFIP NOMS 2022</span> | [:lucide-file-text: Paper](https://arxiv.org/abs/2103.16329) |
-| **Anomal-E** | <span class="pm-family pm-family--net">Network</span> | `anomal_e` | <span class="pm-chip">Knowledge-Based Systems 2022</span> | [:lucide-file-text: Paper](https://arxiv.org/abs/2207.06819) |
+| System | Data | Config | Paper |
+|---|---|---|---|
+| **Velox** | <span class="pm-family pm-family--prov">Provenance</span> | `velox` | [USENIX Security 2025](https://tfjmp.org/publications/2025-usenixsec-2.pdf){ .pm-chip .pm-chip--link title="Paper of Velox" } |
+| **Orthrus** | <span class="pm-family pm-family--prov">Provenance</span> | `orthrus` | [USENIX Security 2025](https://www.usenix.org/system/files/conference/usenixsecurity25/sec25cycle1-prepub-103-jiang-baoxiang.pdf){ .pm-chip .pm-chip--link title="Paper of Orthrus" } |
+| **OCR-APT** | <span class="pm-family pm-family--prov">Provenance</span> | `ocrapt` | [ACM CCS 2025](https://arxiv.org/pdf/2510.15188){ .pm-chip .pm-chip--link title="Paper of OCR-APT" } |
+| **R-Caid** | <span class="pm-family pm-family--prov">Provenance</span> | `rcaid` | [IEEE S&P 2024](https://gangw.web.illinois.edu/rcaid-sp24.pdf){ .pm-chip .pm-chip--link title="Paper of R-Caid" } |
+| **Flash** | <span class="pm-family pm-family--prov">Provenance</span> | `flash` | [IEEE S&P 2024](https://dartlab.org/assets/pdf/flash.pdf){ .pm-chip .pm-chip--link title="Paper of Flash" } |
+| **Kairos** | <span class="pm-family pm-family--prov">Provenance</span> | `kairos` | [IEEE S&P 2024](https://arxiv.org/pdf/2308.05034){ .pm-chip .pm-chip--link title="Paper of Kairos" } |
+| **MAGIC** | <span class="pm-family pm-family--prov">Provenance</span> | `magic` | [USENIX Security 2024](https://www.usenix.org/system/files/usenixsecurity24-jia-zian.pdf){ .pm-chip .pm-chip--link title="Paper of MAGIC" } |
+| **NodLink** | <span class="pm-family pm-family--prov">Provenance</span> | `nodlink` | [NDSS 2024](https://arxiv.org/pdf/2311.02331){ .pm-chip .pm-chip--link title="Paper of NodLink" } |
+| **ProGrapher** | <span class="pm-family pm-family--prov">Provenance</span> | `prographer` | [USENIX Security 2023](https://www.usenix.org/system/files/usenixsecurity23-yang-fan.pdf){ .pm-chip .pm-chip--link title="Paper of ProGrapher" } |
+| **ThreaTrace** | <span class="pm-family pm-family--prov">Provenance</span> | `threatrace` | [IEEE TIFS 2022](https://arxiv.org/pdf/2111.04333){ .pm-chip .pm-chip--link title="Paper of ThreaTrace" } |
+| **ShadeWatcher** | <span class="pm-family pm-family--prov">Provenance</span> | `shadewatcher` | [IEEE S&P 2022](https://jun-zeng.github.io/file/shadewatcher_paper.pdf){ .pm-chip .pm-chip--link title="Paper of ShadeWatcher" } |
+| **LARES** | <span class="pm-family pm-family--net">Network</span> | `lares` | [ACSAC 2026](https://ora.ox.ac.uk/objects/uuid:07b7d2a5-91f8-4c37-a90c-4ca615b428a7/files/ss7526g13z){ .pm-chip .pm-chip--link title="Paper of LARES" } |
+| **Argus** | <span class="pm-family pm-family--net">Network</span> | `argus` | [IEEE S&P 2024](https://doi.org/10.1109/SP54263.2024.00012){ .pm-chip .pm-chip--link title="Paper of Argus" } |
+| **Jbeil** | <span class="pm-family pm-family--net">Network</span> | `jbeil` | [IEEE S&P 2024](https://doi.org/10.1109/SP54263.2024.00009){ .pm-chip .pm-chip--link title="Paper of Jbeil" } |
+| **Euler** | <span class="pm-family pm-family--net">Network</span> | `euler` | [NDSS 2022](https://doi.org/10.14722/ndss.2022.24107){ .pm-chip .pm-chip--link title="Paper of Euler" } |
+| **E-GraphSAGE** | <span class="pm-family pm-family--net">Network</span> | `egraphsage` | [IEEE/IFIP NOMS 2022](https://arxiv.org/abs/2103.16329){ .pm-chip .pm-chip--link title="Paper of E-GraphSAGE" } |
+| **Anomal-E** | <span class="pm-family pm-family--net">Network</span> | `anomal_e` | [Knowledge-Based Systems 2022](https://arxiv.org/abs/2207.06819){ .pm-chip .pm-chip--link title="Paper of Anomal-E" } |
 
 Run any of them with its config name and a dataset:
 

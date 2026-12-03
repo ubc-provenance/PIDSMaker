@@ -321,15 +321,30 @@
         href ? h("a", { href, class: "pm-lb-meta__value", text: value, target: "_blank", rel: "noopener" })
           : h("span", { class: "pm-lb-meta__value", text: value }));
     const progress = model.total ? model.finished / model.total : 0;
-    root.appendChild(h("div", { class: "pm-lb-meta" },
+    // The environment of the runs is folded behind a toggle, so that the ladder comes first
+    const envItems = [
       metaItem("tag", "PIDSMaker", meta.pidsmaker || "–"),
       metaItem("commit", "Commit", meta.commit || "–", commitUrl),
       metaItem("flame", "PyTorch", [meta.torch, meta.cuda && `CUDA ${meta.cuda}`].filter(Boolean).join(" · ") || "–"),
       metaItem("graph", "PyG", meta.pyg || "–"),
       metaItem("chip", "GPU", meta.gpu || "–"),
+    ];
+    envItems.forEach((e) => e.classList.add("pm-lb-meta__item--env"));
+    const envToggle = h("button", {
+      type: "button", class: "pm-lb-meta__item pm-lb-meta__toggle", "aria-expanded": "false",
+      "data-tip": "Environment of the runs\nPIDSMaker version and commit, PyTorch, PyG and GPU",
+      onclick: (ev) => {
+        const open = ev.currentTarget.getAttribute("aria-expanded") !== "true";
+        ev.currentTarget.setAttribute("aria-expanded", String(open));
+        ev.currentTarget.parentElement.classList.toggle("is-env-open", open);
+      },
+    }, icon("chip"), h("span", { class: "pm-lb-meta__value", text: "Environment" }), icon("chevron", "pm-lb-meta__chev"));
+    root.appendChild(h("div", { class: "pm-lb-meta" },
       metaItem("calendar", "Results", meta.last_result || meta.generated || "–"),
       meta.weights_repo ? metaItem("tag", "Weights", meta.weights_repo.repo, meta.weights_repo.url) : null,
       meta.wandb ? metaItem("graph", "W&B", meta.wandb.project, meta.wandb.url) : null,
+      envToggle,
+      ...envItems,
       h("div", { class: "pm-lb-meta__progress", "data-tip": `Sweeps\n${model.finished} of ${model.total} finished\n${model.running} running` },
         h("span", { class: "pm-lb-meta__label", text: "Sweeps" }),
         h("span", { class: "pm-lb-meta__value", text: `${model.finished}/${model.total}` }),
@@ -500,9 +515,14 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
       const { complete, partial, rest } = meanLadder(model, mode, state.family);
       const ranks = allRanks(model, mode, state.family);
       const all = complete.concat(partial);
+      // The key of the cells sits in the head of the board, in view with the cells it explains
       board.appendChild(h("div", { class: "pm-lb-board__head" },
         h("h3", { text: "All datasets" }),
-        h("span", { class: "pm-lb-hint", text: `mean ${mlabel(RANK)} over the ${N} datasets · ${MODES[mode].title.toLowerCase()}` })));
+        h("span", { class: "pm-lb-hint", text: `mean ${mlabel(RANK)} over the ${N} datasets · ${MODES[mode].title.toLowerCase()}` }),
+        h("span", { class: "pm-lb-key" },
+          h("span", {}, h("i", { class: "pm-lb-dot pm-lb-dot--1" }), h("i", { class: "pm-lb-dot pm-lb-dot--2" }), h("i", { class: "pm-lb-dot pm-lb-dot--3" }), " top 3 on the dataset"),
+          h("span", {}, h("i", { class: "pm-lb-legend__ramp pm-lb-legend__ramp--score" }), ` ${mlabel(RANK)} 0 → 1`),
+          h("span", {}, h("i", { class: "pm-lb-strip__cell is-pending pm-lb-key__cell" }), " no result yet"))));
       const list = h("ol", { class: "pm-lb-ladder pm-lb-ladder--mean" });
       if (all.length) {
         list.appendChild(h("li", { class: "pm-lb-lrow pm-lb-lrow--mean pm-lb-lrow--head", "aria-hidden": "true" },
@@ -524,11 +544,7 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
       const box = restBox(rest, "No results yet");
       if (box) board.appendChild(box);
       caption.replaceChildren(
-        h("span", { text: `Mean of the ${mode === "tuned" ? "best-config" : "default-config"} ${mlabel(RANK)} over the ${N} datasets${RANK !== selectMetric && mode === "tuned" ? ` (the best config of each sweep is the one with the highest ${mlabel(selectMetric)})` : ""}. Systems with all ${N} come first; the others follow by their mean so far, with their coverage. Each cell is the ${mlabel(RANK)} on one dataset: click it for that dataset's ladder, or click a system for its details. ` }),
-        h("span", { class: "pm-lb-key" },
-          h("span", {}, h("i", { class: "pm-lb-dot pm-lb-dot--1" }), h("i", { class: "pm-lb-dot pm-lb-dot--2" }), h("i", { class: "pm-lb-dot pm-lb-dot--3" }), " top 3 on the dataset"),
-          h("span", {}, h("i", { class: "pm-lb-legend__ramp pm-lb-legend__ramp--score" }), ` ${mlabel(RANK)} 0 → 1`),
-          h("span", {}, h("i", { class: "pm-lb-strip__cell is-pending pm-lb-key__cell" }), " no result yet")));
+        h("span", { text: `Mean of the ${mode === "tuned" ? "best-config" : "default-config"} ${mlabel(RANK)} over the ${N} datasets${RANK !== selectMetric && mode === "tuned" ? ` (the best config of each sweep is the one with the highest ${mlabel(selectMetric)})` : ""}. Systems with all ${N} come first; the others follow by their mean so far, with their coverage. Each cell is the ${mlabel(RANK)} on one dataset: click it for that dataset's ladder, or click a system for its details.` }));
     }
 
     function drawDataset(d, mode) {

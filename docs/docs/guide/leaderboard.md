@@ -5,7 +5,7 @@ description: The systems of PIDSMaker ranked by their attack detection precision
 
 # Leaderboard
 
-The systems of PIDSMaker ranked by the [ADP](evaluation.md#metrics) of their best run after a small hyperparameter search: by their mean over nine datasets, and on each dataset. Open a system for its tuned hyperparameters, metrics, full config and the command that reproduces each run.
+The systems of PIDSMaker, tuned on nine datasets and ranked by [ADP](evaluation.md#metrics), overall and on each dataset. Open a system for its hyperparameters, metrics, config and the command that reproduces it; the [methodology](#methodology) is below.
 { .lead }
 
 <div class="pm-ladder" markdown="0">

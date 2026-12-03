@@ -21,9 +21,8 @@ hide:
 <div class="pm-hero__actions" markdown>
 
 [:lucide-rocket: Get started](getting-started/installation.md){ .md-button .md-button--primary }
-[:lucide-terminal: Quickstart](getting-started/quickstart.md){ .md-button }
+[:lucide-trophy: Leaderboard](guide/leaderboard.md){ .md-button }
 [:fontawesome-brands-github: GitHub](https://github.com/ubc-provenance/PIDSMaker){ .md-button }
-[:fontawesome-brands-discord: Discord](https://discord.gg/jecmkTABUg){ .md-button }
 
 </div>
 
@@ -141,45 +140,35 @@ PIDSMaker gives the community **one framework**, maintained in the open, that fi
 
 <div class="grid cards" markdown>
 
--   :lucide-book-open:{ .lg .middle } __Background__
+-   [:lucide-book-open:{ .lg .middle } __Background__](guide/background.md){ .pm-card-title }
 
     ---
 
     New to the field? Provenance and network graphs, GNNs and how graph-based IDSs detect attacks.
 
-    [:octicons-arrow-right-24: Background](guide/background.md)
-
--   :lucide-workflow:{ .lg .middle } __The pipeline__
+-   [:lucide-workflow:{ .lg .middle } __The pipeline__](guide/pipeline.md){ .pm-card-title }
 
     ---
 
     Seven stages, from graph construction to triage, with caching of every intermediate result.
 
-    [:octicons-arrow-right-24: Pipeline](guide/pipeline.md)
-
--   :lucide-shield:{ .lg .middle } __Systems & datasets__
+-   [:lucide-shield:{ .lg .middle } __Systems & datasets__](guide/systems.md){ .pm-card-title }
 
     ---
 
-    All the systems side by side, and the provenance and network datasets with their attacks and ground truth.
+    All the systems side by side, and the provenance and network [datasets](guide/datasets.md) with their attacks and ground truth.
 
-    [:octicons-arrow-right-24: Systems](guide/systems.md) · [Datasets](guide/datasets.md)
-
--   :lucide-target:{ .lg .middle } __Evaluation__
+-   [:lucide-target:{ .lg .middle } __Evaluation__](guide/evaluation.md){ .pm-card-title }
 
     ---
 
     Node, edge, time-window, queue and host-level detection, thresholds, and metrics such as ADP.
 
-    [:octicons-arrow-right-24: Evaluation](guide/evaluation.md)
-
--   :lucide-graduation-cap:{ .lg .middle } __Build your own system__
+-   [:lucide-graduation-cap:{ .lg .middle } __Build your own system__](guide/tutorial.md){ .pm-card-title }
 
     ---
 
     Combine existing components with a custom encoder, then run it on provenance and network data.
-
-    [:octicons-arrow-right-24: Tutorial](guide/tutorial.md)
 
 -   :lucide-flask-conical:{ .lg .middle } __Features__
 

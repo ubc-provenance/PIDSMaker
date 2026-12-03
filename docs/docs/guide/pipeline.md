@@ -13,12 +13,12 @@ flowchart TB
     db[("Database<br/>provenance or network events")] --> prep
     subgraph prep ["Graph preparation"]
         direction LR
-        C["<b>1#160;·#160;Construction</b><br/>time-window graphs"] --> T["<b>2#160;·#160;Transformation</b><br/>optional"] --> F["<b>3#160;·#160;Featurization</b><br/>node & edge features"] --> B["<b>4#160;·#160;Batching</b><br/>features & batches"]
+        C("<b>1#160;·#160;Construction</b><br/>time-window graphs") --> T("<b>2#160;·#160;Transformation</b><br/>optional") --> F("<b>3#160;·#160;Featurization</b><br/>node & edge features") --> B("<b>4#160;·#160;Batching</b><br/>features & batches")
     end
     prep --> det
     subgraph det ["Detection"]
         direction LR
-        TR["<b>5#160;·#160;Training</b><br/>self-supervised model"] --> E["<b>6#160;·#160;Evaluation</b><br/>threshold & metrics"] --> TG["<b>7#160;·#160;Triage</b><br/>optional"]
+        TR("<b>5#160;·#160;Training</b><br/>self-supervised model") --> E("<b>6#160;·#160;Evaluation</b><br/>threshold & metrics") --> TG("<b>7#160;·#160;Triage</b><br/>optional")
     end
     det --> out(["Alerts, metrics & figures"])
 
@@ -28,6 +28,8 @@ flowchart TB
     class C,F,B,TR,E stage;
     class T,TG optional;
     class db,out io;
+    style prep fill:#5f70800a,stroke:#5f708059,stroke-width:1px
+    style det fill:#5f70800a,stroke:#5f708059,stroke-width:1px
 ```
 
 
@@ -102,7 +104,7 @@ On the next run, PIDSMaker recomputes the hashes: if a folder already exists, th
 
 ```mermaid
 flowchart LR
-    A[construction] --> B[transformation] --> C[featurization] --> D[feat_inference] --> E[batching] --> F[training] --> G[evaluation] --> H[triage]
+    A(construction) --> B(transformation) --> C(featurization) --> D(feat_inference) --> E(batching) --> F(training) --> G(evaluation) --> H(triage)
     classDef cached fill:#e5602a22,stroke:#e5602a;
     class A,B cached;
 ```

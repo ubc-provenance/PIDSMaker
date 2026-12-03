@@ -16,10 +16,13 @@
   --md-primary-fg-color--dark: #c24c1c;
   --md-primary-bg-color: #fff;
   --md-primary-bg-color--light: #ffffffb3;
-  --md-accent-fg-color: #c24c1c;
+  /* Orange for small text (links, active items, labels): the brand orange is 3.5:1 on white,
+     under the 4.5:1 of WCAG AA; this one is 5.5:1. The brand orange stays for fills and icons. */
+  --pm-orange-text: #b4461a;
+  --md-accent-fg-color: #923a12;
   --md-accent-fg-color--transparent: #e5602a1a;
   --md-accent-bg-color: #fff;
-  --md-typeset-a-color: #c8521f;
+  --md-typeset-a-color: var(--pm-orange-text);
 }
 
 [data-md-color-scheme="slate"] {
@@ -31,9 +34,10 @@
   --md-primary-fg-color--light: #ff9a70;
   --md-primary-fg-color--dark: #e5602a;
   --md-primary-bg-color: #1b1b1f;
+  --pm-orange-text: #ff8a5c;
   --md-accent-fg-color: #ff9a70;
   --md-accent-fg-color--transparent: #ff7a451a;
-  --md-typeset-a-color: #ff8a5c;
+  --md-typeset-a-color: var(--pm-orange-text);
 }
 
 /* --------------------------------------------------------------------------
@@ -45,8 +49,31 @@
 }
 
 .md-tabs__link--active,
-.md-tabs__item--active .md-tabs__link {
-  color: var(--md-primary-fg-color);
+.md-tabs__item--active .md-tabs__link,
+.md-nav__link--active {
+  color: var(--pm-orange-text);
+}
+
+/* Primary buttons: white text needs the darker orange in the light scheme */
+[data-md-color-scheme="default"] .md-typeset .md-button--primary {
+  background-color: var(--pm-orange-text);
+  border-color: var(--pm-orange-text);
+}
+
+/* Copy and select buttons of code blocks: visible without hovering (there is no hover on a
+   phone), since copying commands is what these pages are for */
+.md-typeset .md-code__button {
+  color: var(--md-default-fg-color--light);
+}
+
+.md-typeset .md-code__button:hover,
+.md-typeset .md-code__button.focus-visible {
+  color: var(--md-accent-fg-color);
+}
+
+/* Tables: 14px instead of 12.8px, since the reference is mostly tables */
+.md-typeset table:not([class]) {
+  font-size: 0.7rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -83,6 +110,23 @@
 
 .md-typeset table:not([class]) th {
   white-space: nowrap;
+}
+
+/* Tables (and rows of chips) wider than the page fade out on the side where more is hidden, so
+   that a cut column reads as "scroll for more" (classes set by javascripts/scroll-hints.js) */
+.pm-fade-end {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+}
+
+.pm-fade-start {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
+}
+
+.pm-fade-start.pm-fade-end {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
 }
 
 /* --------------------------------------------------------------------------
@@ -178,9 +222,9 @@
 
 .md-typeset .pm-hero__actions .md-button--primary:hover,
 .md-typeset .pm-hero__actions .md-button--primary:focus {
-  background-color: var(--md-primary-fg-color--dark);
-  border-color: var(--md-primary-fg-color--dark);
-  color: #fff;
+  background-color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+  color: var(--md-primary-bg-color);
 }
 
 /* Supported platforms, with their logos, under the hero buttons */
@@ -353,7 +397,10 @@
 }
 
 .pm-stat span {
+  display: block;
+  margin-top: 0.15rem;
   font-size: 0.65rem;
+  line-height: 1.35;
   color: var(--md-default-fg-color--light);
 }
 
@@ -376,28 +423,124 @@
   color: var(--md-primary-fg-color);
 }
 
-.md-typeset .grid.cards > ul > li > p:last-child > a:only-child,
+/* The "→ Page" link at the bottom of a card (it starts with the arrow icon); a link inside the
+   text of a card stays a plain link */
+.md-typeset .grid.cards > ul > li > p:last-child > a:only-child:has(> .twemoji:first-child),
 .md-typeset .grid.cards .pm-card-link {
   font-weight: 600;
+}
+
+/* Headings named after a method (Reference): in "On this page", plain monospace text that wraps,
+   rather than chips cut with an ellipsis */
+.md-nav--secondary .md-nav__link code {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: 0.82em;
+  overflow-wrap: anywhere;
+}
+
+/* Cards whose title is a link: the whole card is the link (the title stretches over it), and the
+   other links of the card stay clickable above it */
+.md-typeset .grid.cards > ul > li {
+  position: relative;
+}
+
+.md-typeset a.pm-card-title {
+  color: inherit;
+  text-decoration: none;
+}
+
+.md-typeset a.pm-card-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.md-typeset .grid.cards a:not(.pm-card-title),
+.md-typeset .grid.cards .pm-new {
+  position: relative;
+  z-index: 1;
+}
+
+.md-typeset a.pm-card-title strong::after {
+  content: "→";
+  content: "→" / "";
+  display: inline-block;
+  margin-left: 0.35em;
+  opacity: 0;
+  transform: translateX(-0.25em);
+  transition: opacity 150ms, transform 150ms;
+}
+
+.md-typeset .grid.cards > ul > li:hover a.pm-card-title,
+.md-typeset a.pm-card-title:focus-visible {
+  color: var(--pm-orange-text);
+}
+
+.md-typeset .grid.cards > ul > li:hover a.pm-card-title strong::after,
+.md-typeset a.pm-card-title:focus-visible strong::after {
+  opacity: 1;
+  transform: none;
+}
+
+.md-typeset a.pm-card-title:focus-visible {
+  outline: none;
+}
+
+.md-typeset a.pm-card-title:focus-visible::after {
+  outline: 0.1rem solid var(--md-accent-fg-color);
+  outline-offset: 0.15rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset a.pm-card-title strong::after {
+    transition: none;
+  }
 }
 
 /* --------------------------------------------------------------------------
    Inline chips used in tables (OS, venue, level ...)
    -------------------------------------------------------------------------- */
 
+/* Neutral, so that orange stays the color of links and actions */
 .md-typeset .pm-chip {
   display: inline-block;
-  padding: 0.05em 0.55em;
+  padding: 0.05em 0.6em;
   border-radius: 1em;
-  font-size: 0.7em;
+  font-size: 0.8em;
   font-weight: 600;
   white-space: nowrap;
-  background: var(--pm-orange-soft);
-  color: var(--md-primary-fg-color--dark);
+  background: var(--md-code-bg-color);
+  box-shadow: inset 0 0 0 1px var(--md-default-fg-color--lightest);
+  color: var(--md-default-fg-color);
 }
 
-[data-md-color-scheme="slate"] .md-typeset .pm-chip {
-  color: var(--md-primary-fg-color--light);
+/* A chip that links to a paper: the venue is the link text */
+.md-typeset a.pm-chip--link {
+  text-decoration: none;
+  transition: background-color 125ms, color 125ms;
+}
+
+.md-typeset a.pm-chip--link::after {
+  content: "↗";
+  content: "↗" / "";
+  margin-left: 0.3em;
+  opacity: 0.7;
+}
+
+.md-typeset a.pm-chip--link:hover,
+.md-typeset a.pm-chip--link:focus-visible {
+  background: var(--pm-orange-text);
+  box-shadow: none;
+  color: var(--md-primary-bg-color);
+}
+
+.md-typeset a.pm-chip--link:focus-visible {
+  outline: 0.1rem solid var(--pm-orange-text);
+  outline-offset: 0.1rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -623,9 +766,9 @@
    Provenance/Network tabs (wrapped in <div class="pm-families">).
    ------------------------------------------------------------------------- */
 [data-md-color-scheme="default"] {
-  --pm-prov: #0b7f7a;
-  --pm-prov-soft: #0b7f7a14;
-  --pm-prov-line: #0b7f7a59;
+  --pm-prov: #08706b; /* 5.9:1 on white, 5.3:1 on its own tint */
+  --pm-prov-soft: #08706b14;
+  --pm-prov-line: #08706b59;
   --pm-net: #5a48d0;
   --pm-net-soft: #5a48d014;
   --pm-net-line: #5a48d059;
@@ -939,9 +1082,9 @@
   --pm-gold-medal: #f0b429;
   --pm-silver-medal: #a9b4bf;
   --pm-bronze-medal: #cf8a55;
-  --pm-lb-warn: #b26a00;
+  --pm-lb-warn: #945800;
   --pm-lb-warn-soft: #f0a2001f;
-  --pm-lb-ok: #14855f;
+  --pm-lb-ok: #0f6e4e;
   --pm-lb-bad: #c62f2f;
   --pm-lb-surface: var(--md-default-bg-color);
   --pm-lb-raised: #fbfbfc;
@@ -1058,12 +1201,54 @@
   background: var(--md-primary-fg-color);
 }
 
+/* Environment of the runs, folded behind a toggle of the header strip */
+.pm-lb-meta__item--env {
+  display: none;
+}
+
+.pm-lb-meta.is-env-open .pm-lb-meta__item--env {
+  display: inline-flex;
+}
+
+.pm-lb-meta__toggle {
+  border: 0;
+  color: var(--md-default-fg-color);
+  font: inherit;
+  font-size: 0.66rem;
+  cursor: pointer;
+}
+
+.pm-lb-meta__toggle:hover {
+  box-shadow: inset 0 0 0 1px var(--md-default-fg-color--lighter);
+}
+
+.pm-lb-meta__toggle:focus-visible {
+  outline: 0.1rem solid var(--md-accent-fg-color);
+  outline-offset: 0.1rem;
+}
+
+.pm-lb-meta__chev {
+  transform: rotate(90deg);
+  transition: transform 150ms;
+}
+
+.pm-lb-meta__toggle[aria-expanded="true"] .pm-lb-meta__chev {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-lb-meta__chev {
+    transition: none;
+  }
+}
+
 /* Controls */
+/* One toolbar row on desktop: scores, family, then the ranking metric at the right */
 .pm-lb-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem 0.9rem;
+  gap: 0.6rem 0.5rem;
   margin: 0 0 0.7rem;
 }
 
@@ -1076,7 +1261,7 @@
 }
 
 .pm-lb-seg__btn {
-  padding: 0.3rem 0.75rem;
+  padding: 0.3rem 0.6rem;
   border-radius: 0.42rem;
   color: var(--md-default-fg-color--light);
   font: inherit;
@@ -1092,7 +1277,7 @@
 
 .pm-lb-seg__btn[aria-checked="true"] {
   background: var(--md-default-bg-color);
-  color: var(--md-primary-fg-color);
+  color: var(--pm-orange-text);
   box-shadow: 0 1px 2px #0000001f, 0 0 0 1px var(--pm-lb-line);
 }
 
@@ -1954,6 +2139,15 @@
   border-radius: 0.8rem;
   background: var(--md-default-bg-color);
   overflow: hidden;
+  /* clip, unlike hidden, keeps the column headers of the ladder sticky */
+  overflow: clip;
+}
+
+/* The key of the cells, at the right of the head of the board */
+.pm-lb-board__head .pm-lb-key {
+  margin-left: auto;
+  font-size: 0.6rem;
+  color: var(--md-default-fg-color--light);
 }
 
 .pm-lb-board__head {
@@ -2323,18 +2517,29 @@
 }
 
 .pm-lb-strip__cell .pm-lb-dot {
-  top: 0.12rem;
-  right: 0.12rem;
-  width: 0.32rem;
-  height: 0.32rem;
+  top: 0.1rem;
+  right: 0.1rem;
+  width: 0.4rem;
+  height: 0.4rem;
   box-shadow: 0 0 0 1px var(--md-default-bg-color);
 }
 
+/* The dataset columns stay in view under the site header while the ladder scrolls */
 .md-typeset .pm-lb-lrow--head {
+  position: sticky;
+  top: 2.4rem;
+  z-index: 3;
   padding-top: 0.45rem;
   padding-bottom: 0.3rem;
   background: var(--md-code-bg-color);
+  box-shadow: 0 0.05rem 0 var(--pm-lb-line);
   cursor: default;
+}
+
+@media screen and (min-width: 76.25em) {
+  .md-typeset .pm-lb-lrow--head {
+    top: 2.8rem;
+  }
 }
 
 .md-typeset .pm-lb-lrow--head:hover {
@@ -2531,37 +2736,38 @@
     padding-right: 0.7rem;
   }
 
+  /* One row of chips that scrolls sideways, so that the ladder starts on the first screen
+     (as a grid, the chips took a full phone screen); the version and the progress come first */
   .pm-lb-meta {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-wrap: nowrap;
     gap: 0.3rem;
     padding: 0.4rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .pm-lb-meta::-webkit-scrollbar {
+    display: none;
   }
 
   .pm-lb-meta__item,
   .pm-lb-meta__progress {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0 0.35em;
+    flex: none;
     padding: 0.3rem 0.5rem;
-    white-space: normal;
   }
 
-  .pm-lb-meta__item .pm-lb-meta__value {
-    grid-column: 1 / -1;
+  .pm-lb-meta__item--version {
+    order: -2;
   }
 
   .pm-lb-meta__progress {
-    grid-template-columns: auto auto 1fr;
-    align-items: center;
+    order: -1;
+    margin-left: 0;
   }
 
   .pm-lb-meta__bar {
-    width: 100%;
-  }
-
-  .pm-lb-meta__progress {
-    margin-left: 0;
+    width: 2.5rem;
   }
 
   .pm-lb-dialog {
