@@ -43,9 +43,9 @@ flowchart LR
 
 The learning rate is `training.lr` and the embedding size (emb) `training.node_hid_dim` (`training.node_out_dim` follows it when both are equal by default). The best config is the best of the five. Each config is trained five times, with the training seeds 0 to 4 (the graphs and features are built once): its score is the mean `adp_score` of the five runs, shown with their standard deviation. Ties go to the higher mean discrimination, then to the default config.
 
-**Ranking.** The *All datasets* tab ranks the systems by their `adp_score` averaged over the nine datasets. The leaderboard is still being computed: a system that does not cover the nine datasets yet shows its coverage (e.g. 5/9) and comes after the complete ones, ordered by its mean over the datasets it has; its rank is provisional, and medals go to complete systems only.
+**Ranking.** The *All datasets* tab ranks the systems by their `adp_score` averaged over the nine datasets.
 
-The other tabs rank the systems on one dataset, by the mean `adp_score` of their best config, ties broken by the mean discrimination. Systems whose sweep on the dataset is not finished are listed under the ladder, without a rank. The *Default config* view ranks the default configs the same way.
+The other tabs rank the systems on one dataset, by the mean `adp_score` of their best config, ties broken by the mean discrimination. The *Default config* view ranks the default configs the same way.
 
 !!! warning "Scores are optimistic"
     The best config is selected on the test set: the attack labels that compute `adp_score` also pick the config. The tuned scores are therefore an upper bound of what tuning achieves without attack labels. Averaging five seeds makes the selection less sensitive to a lucky seed, but the standard deviations show that many systems remain [unstable](../features/instability.md): differences within a standard deviation are not significant. The scores of the default configs involve no selection on test labels.
@@ -55,6 +55,7 @@ The other tabs rank the systems on one dataset, by the mean `adp_score` of their
 - The network systems Argus, LARES, E-GraphSAGE and Anomal-E run on these provenance datasets with `--batching.edge_features=edge_type` (see [Running across families](systems.md#running-across-families)). This argument is in their tuned configs.
 - LARES is evaluated per edge (`edge_evaluation`, `best_adp`), not with the two-stage evaluation of its paper, which produces no `adp_score`.
 - ProGrapher is evaluated per node (`--evaluation.used_method=node_evaluation`), not per time window as in its paper, which produces no `adp_score`: a node is scored by its key-indicator score in its snapshots. This argument is in its tuned configs.
+- Jbeil on CLEARSCOPE_E5 was tuned on its learning rate only: its search was stopped during the emb stage. The three learning rates have an `adp_score` of 0, as did the two emb configs in the runs they had finished.
 - **Velox + SPIDER** is Velox with node features from the frozen pretrained [SPIDER](../features/pretrained_encoders.md#spider) encoder (`pretrained_velox`), searched from the hyperparameters of the SPIDER paper (22 epochs on CADETS_E3, as in the paper). SPIDER's pretraining corpus includes the benign data of CLEARSCOPE_E3 and optc_h201.
 
 **Setup.** The strip above the leaderboard gives the PIDSMaker version and commit, the PyTorch, CUDA and PyG versions and the GPU of the runs. The runs shared three servers with an NVIDIA A100 80 GB GPU each, so wall times are indicative. The configs of a sweep share their artifacts: the first config builds the graphs, the next ones reuse them, and the five runs of a config share its features.
