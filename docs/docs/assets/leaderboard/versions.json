@@ -5,13 +5,13 @@
    "version": 1,
    "path": "v1/",
    "status": "in progress",
-   "last_result": "2026-12-02",
-   "generated": "2026-12-02",
+   "last_result": "2026-12-03",
+   "generated": "2026-12-03",
    "pidsmaker": "5.0.0",
    "commit": "171b27b39",
    "datasets": 9,
    "systems": 18,
-   "results": 142
+   "results": 157
   }
  ],
  "latest": "v1"
