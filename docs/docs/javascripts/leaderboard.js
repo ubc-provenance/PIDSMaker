@@ -726,7 +726,7 @@ The best config of each sweep is the one with the highest ${mlabel(selectMetric)
               isBest ? h("span", { class: "pm-lb-tag pm-lb-tag--best", text: "best" }) : null,
               isDef && e.tuned ? h("span", { class: "pm-lb-tag", text: "default" }) : null,
               failed ? h("span", { class: "pm-lb-tag pm-lb-tag--fail", text: c.timed_out ? "timed out" : `failed (${c.returncode})` }) : null,
-              e.tuned ? h("span", { class: "pm-lb-stage", text: i < 3 ? "lr" : "width" }) : null),
+              e.tuned ? h("span", { class: "pm-lb-stage", text: i < 3 ? "lr" : "emb" }) : null),
             h("td", { text: fmtHp(c.lr) }), h("td", { text: fmtHp(c.node_hid_dim) }),
             h("td", { text: c.node_out_dim === null || c.node_out_dim === undefined ? fmtHp(e.hp.node_out_dim.default) : fmtHp(c.node_out_dim) }),
             h("td", { class: "pm-lb-num" }, h("strong", { text: f3(c.adp_score) })),

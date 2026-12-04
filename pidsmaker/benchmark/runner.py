@@ -347,7 +347,7 @@ class Runner:
         defaults = resolve_values(job["system"], job["dataset"], job["extra"], keys)
 
         def effective(values):
-            """lr and widths of a config, as resolved (shown on the leaderboard page)."""
+            """lr and embedding sizes of a config, as resolved (shown on the leaderboard page)."""
             v = {**defaults, **values}
             for k, leader in follow.items():
                 if leader in values and k not in values and defaults.get(k) == defaults.get(leader):

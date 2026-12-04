@@ -1,6 +1,6 @@
 # The benchmark of the leaderboard of the docs (docs/docs/guide/leaderboard.md): every system of
 # PIDSMaker on the nine datasets, each tuned with a coordinate search over its learning rate and
-# width, each config trained 5 times (training seed + 0..4), the best config of each sweep being the one with the
+# embedding size (emb), each config trained 5 times (training seed + 0..4), the best config of each sweep being the one with the
 # highest mean adp_score over its runs (the leaderboard shows the mean ± std).
 #
 #   pidsmaker benchmark run leaderboard --out bench/ --parallel 4
@@ -24,7 +24,7 @@ datasets: [CADETS_E3, THEIA_E3, CLEARSCOPE_E3, CLEARSCOPE_E5, THEIA_E5, optc_h05
 
 search:
   training.lr: [1, 0.1, 10]           # x the default lr of the system
-  training.node_hid_dim: [0.5, 2]     # x the default width, at the best lr
+  training.node_hid_dim: [0.5, 2]     # x the default emb, at the best lr
 follow:
   training.node_out_dim: training.node_hid_dim   # when equal by default
 metric: adp_score

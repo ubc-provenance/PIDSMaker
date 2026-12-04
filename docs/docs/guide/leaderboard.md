@@ -1,6 +1,6 @@
 ---
 title: Leaderboard
-description: The systems of PIDSMaker ranked by their attack detection precision (ADP) on nine DARPA TC, OpTC and ATLASv2 datasets, overall and per dataset, after tuning their learning rate and width, with the tuned hyperparameters, configs and commands of every run.
+description: The systems of PIDSMaker ranked by their attack detection precision (ADP) on nine DARPA TC, OpTC and ATLASv2 datasets, overall and per dataset, after tuning their learning rate and embedding size (emb), with the tuned hyperparameters, configs and commands of every run.
 ---
 
 # Leaderboard
@@ -29,9 +29,9 @@ flowchart LR
         L1["lr × 1"] ~~~ L2["lr × 0.1"] ~~~ L3["lr × 10"]
     end
     S1 -- "best lr" --> S2
-    subgraph S2 ["2 · Width, at the best lr"]
+    subgraph S2 ["2 · emb, at the best lr"]
         direction TB
-        W1["width × 0.5"] ~~~ W2["width × 2"]
+        W1["emb × 0.5"] ~~~ W2["emb × 2"]
     end
     S2 --> B(["Best config<br/>highest mean adp_score"])
 
@@ -41,7 +41,7 @@ flowchart LR
     class D,B io;
 ```
 
-The learning rate is `training.lr` and the width `training.node_hid_dim` (`training.node_out_dim` follows it when both are equal by default). The best config is the best of the five. Each config is trained five times, with the training seeds 0 to 4 (the graphs and features are built once): its score is the mean `adp_score` of the five runs, shown with their standard deviation. Ties go to the higher mean discrimination, then to the default config.
+The learning rate is `training.lr` and the embedding size (emb) `training.node_hid_dim` (`training.node_out_dim` follows it when both are equal by default). The best config is the best of the five. Each config is trained five times, with the training seeds 0 to 4 (the graphs and features are built once): its score is the mean `adp_score` of the five runs, shown with their standard deviation. Ties go to the higher mean discrimination, then to the default config.
 
 **Ranking.** The *All datasets* tab ranks the systems by their `adp_score` averaged over the nine datasets. The leaderboard is still being computed: a system that does not cover the nine datasets yet shows its coverage (e.g. 5/9) and comes after the complete ones, ordered by its mean over the datasets it has; its rank is provisional, and medals go to complete systems only.
 

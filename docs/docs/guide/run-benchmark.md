@@ -87,7 +87,7 @@ systems:
 |---|---|---|
 | `datasets` | required | Datasets of every system, in the order of the leaderboard. |
 | `systems` | required | One entry per system, by id (a list of system names works too). |
-| `search` | lr then width, as above | Searched keys, in order: a list of factors of the default value, or `{values: [...]}`. `none` runs the default config only. |
+| `search` | lr then emb, as above | Searched keys, in order: a list of factors of the default value, or `{values: [...]}`. `none` runs the default config only. |
 | `follow` | `node_out_dim` follows `node_hid_dim` | Keys that take the value of another key when both are equal by default. |
 | `metric`, `tiebreak` | `adp_score`, `discrimination` | Metrics that select the best config: any metric of the evaluation, e.g. `auc`, `ap`, `mcc`, `precision`, `recall`. |
 | `run_n_times` | 1 | Runs of each config, with different seeds (see below). |
