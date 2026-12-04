@@ -260,6 +260,16 @@ def tuned_file(config_dir, dataset, model):
 
 
 
+SCIENTIFIC = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)[eE][-+]?\d+")
+
+
+def cli_value(value):
+    """A value of a CLI arg as YAML reads it, but numbers like 1e-05, which YAML 1.1 reads as
+    strings (without a dot), are floats."""
+    v = yaml.safe_load(value)
+    return float(v) if isinstance(v, str) and SCIENTIFIC.fullmatch(v) else v
+
+
 def extra_overrides(extra):
     """`--a.b=c` CLI args (but the machine-specific weights path) as a nested dict."""
     out = {}
@@ -271,7 +281,7 @@ def extra_overrides(extra):
         *parents, key = path.split(".")
         for p in parents:
             node = node.setdefault(p, {})
-        node[key] = yaml.safe_load(value)
+        node[key] = cli_value(value)
     return out
 
 

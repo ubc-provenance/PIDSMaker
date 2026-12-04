@@ -215,7 +215,7 @@ pidsmaker benchmark wandb bench/            # uploads the runs, tags the best an
 pidsmaker benchmark leaderboard bench/      # links each result to its run
 ```
 
-Only the attempt that produced the result of each config is uploaded, not interrupted ones. The upload needs a W&B key: `wandb login`, `WANDB_API_KEY`, or a `WANDB_API_KEY=...` line in a `.env` file of the working directory or of PIDSMaker (also read for `HF_TOKEN`). To share the results read-only, make the project public in its settings on W&B (anyone can view it, only its members can edit it), and publish a [report](https://docs.wandb.ai/guides/reports/) of the panels to show.
+Only the attempt that produced the result of each config is uploaded, not interrupted ones. The runs are uploaded without the paths, hostnames and user names of the machines that ran them, in their config, metadata, logs and files (`--keep_paths` uploads them as logged); `--project NAME --again` uploads them again into another project. The upload needs a W&B key: `wandb login`, `WANDB_API_KEY`, or a `WANDB_API_KEY=...` line in a `.env` file of the working directory or of PIDSMaker (also read for `HF_TOKEN`). To share the results read-only, make the project public in its settings on W&B (anyone can view it, only its members can edit it), and publish a [report](https://docs.wandb.ai/guides/reports/) of the panels to show.
 
 ## Publish the best models
 

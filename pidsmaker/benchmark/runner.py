@@ -923,22 +923,50 @@ def _local_wandb_summary(cfg_dir, run_id):
     return {k: v for k, v in (summary or {}).items() if not k.startswith("_")}
 
 
-def sync_wandb(out, version="spec", log=print):
+def _sync_offline_run(run_dir, project, entity=None, keep_paths=False):
+    """Uploads a W&B run logged offline (`wandb sync`): by default, a copy of it without the paths
+    and names of the machine that ran it (wandb_clean). Returns None, or the error."""
+    import tempfile
+
+    from pidsmaker.benchmark.wandb_clean import clean_offline_run
+
+    with tempfile.TemporaryDirectory(prefix="pidsmaker_wandb_") as tmp:
+        try:
+            src = run_dir if keep_paths else clean_offline_run(run_dir, tmp)
+        except (OSError, ValueError) as e:
+            return f"could not copy the run: {e}"
+        cmd = [sys.executable, "-m", "wandb", "sync", src, "--project", project]
+        if entity:
+            cmd += ["--entity", entity]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        return f"wandb sync failed: {(r.stderr or r.stdout).strip()[-300:]}"
+    if not keep_paths:  # `wandb sync` marked the copy as uploaded: mark the run
+        for f in glob.glob(os.path.join(run_dir, "*.wandb")):
+            open(f + ".synced", "w").close()
+    return None
+
+
+def sync_wandb(out, version="spec", log=print, keep_paths=False, project=None, again=False, workers=8):
     """Uploads the W&B runs of a benchmark logged offline (`wandb sync`), tags the best and default
     config of each job (`best`, `default`) and, with a version (by default, the `version` of the
     spec of the jobs), every run with `v<version>`, and writes <out>/wandb.json: the project and
     the URL of each run, used by the leaderboard. Only the run of the attempt that produced the
-    result of each config is uploaded (not those of interrupted attempts). Can be run again: the
-    tags already set are recorded in <config folder>/wandb_tags.json."""
+    result of each config is uploaded (not those of interrupted attempts).
+
+    The runs are uploaded without the paths, hostnames and user names of the machines that ran
+    them (see wandb_clean), unless `keep_paths`. `project` uploads them to another project than
+    the one they were logged to, in the same entity. Can be run again: the runs already uploaded
+    are marked (`run-<id>.wandb.synced`) and the tags already set are recorded in <config
+    folder>/wandb_tags.json; `again` ignores both, to upload and tag the runs again (e.g. into
+    another project). `workers` runs are uploaded in parallel."""
 
     jobs = _read_json(os.path.join(out, "jobs.json")) or []
     if version == "spec":
         from pidsmaker.benchmark.spec import spec_version
 
         version = spec_version(jobs)
-    record = {"runs": {}}
-    api = None
-    synced = tagged = 0
+    runs = []  # (job, its summary, info of the config, config folder, W&B of the run, offline run)
     for job in jobs:
         s = _read_json(os.path.join(out, "runs", job["id"], "summary.json"))
         for cfg_dir in sorted(glob.glob(os.path.join(out, "runs", job["id"], "*", "info.json"))):
@@ -947,51 +975,72 @@ def sync_wandb(out, version="spec", log=print):
             if not w:
                 continue
             cfg_dir = os.path.dirname(cfg_dir)
+            w = dict(w, project=project or w["project"])
+            run_dir = None
             if w.get("mode") == "offline":
-                runs = glob.glob(os.path.join(cfg_dir, "wandb", f"offline-run-*-{w['id']}"))
-                if not runs:
+                found = glob.glob(os.path.join(cfg_dir, "wandb", f"offline-run-*-{w['id']}"))
+                if not found:
                     log(f"  {job['id']}/{info['name']}: no offline run of id {w['id']}")
                     continue
-                if not glob.glob(os.path.join(runs[0], "*.wandb.synced")):
-                    cmd = [sys.executable, "-m", "wandb", "sync", runs[0], "--project", w["project"]]
-                    if w.get("entity"):
-                        cmd += ["--entity", w["entity"]]
-                    r = subprocess.run(cmd, capture_output=True, text=True)
-                    if r.returncode != 0:
-                        log(f"  {job['id']}/{info['name']}: wandb sync failed: {(r.stderr or r.stdout).strip()[-300:]}")
-                        continue
-                    synced += 1
-            if api is None:
-                import wandb
+                run_dir = found[0]
+            runs.append((job, s, info, cfg_dir, w, run_dir))
 
-                api = wandb.Api(timeout=60)
-            entity = w.get("entity") or api.default_entity
-            path = f"{entity}/{w['project']}/{w['id']}"
-            record.update(entity=entity, project=w["project"], url=f"https://wandb.ai/{entity}/{w['project']}")
-            url = f"https://wandb.ai/{entity}/{w['project']}/runs/{w['id']}"
-            record["runs"].setdefault(job["id"], {})[info["name"]] = url
-            want = {t for t, c in (("best", (s or {}).get("best")), ("default", (s or {}).get("default")))
-                    if c == info["name"]}
-            if version:
-                want.add(f"v{version}")
-            marker = os.path.join(cfg_dir, "wandb_tags.json")
-            done = set((_read_json(marker) or {}).get(w["id"], []))
-            if want and not want <= done:
-                try:
-                    run = api.run(path)
-                    # `run.update()` also writes the summary: right after a sync, the server may
-                    # not have it yet, so it is set from the run's local summary (not erased)
-                    local = _local_wandb_summary(cfg_dir, w["id"])
-                    empty = not dict(run.summary) and local
-                    if not want <= set(run.tags) or empty:
-                        if empty:
-                            run.summary.update(local)
-                        run.tags = sorted(set(run.tags) | want)
-                        run.update()
-                        tagged += 1
-                    _write_json(marker, {w["id"]: sorted(want | done)})
-                except Exception as e:  # noqa: BLE001
-                    log(f"  {job['id']}/{info['name']}: could not tag the run: {e!r}")
+    def upload(run):
+        job, _, info, _, w, run_dir = run
+        if run_dir is None or (not again and glob.glob(os.path.join(run_dir, "*.wandb.synced"))):
+            return run, False, None
+        return run, True, _sync_offline_run(run_dir, w["project"], w.get("entity"), keep_paths)
+
+    to_tag = []
+    synced = tagged = 0
+    with ThreadPoolExecutor(max(1, workers)) as ex:
+        for run, uploaded, error in ex.map(upload, runs):
+            if error:
+                log(f"  {run[0]['id']}/{run[2]['name']}: {error}")
+                continue
+            synced += uploaded
+            if uploaded and synced % 50 == 0:
+                log(f"  {synced} runs uploaded")
+            to_tag.append(run)
+
+    from pidsmaker.benchmark.wandb_clean import clean_summary
+
+    record = {"runs": {}}
+    api = None
+    for job, s, info, cfg_dir, w, run_dir in to_tag:
+        if api is None:
+            import wandb
+
+            api = wandb.Api(timeout=60)
+        entity = w.get("entity") or api.default_entity
+        path = f"{entity}/{w['project']}/{w['id']}"
+        record.update(entity=entity, project=w["project"], url=f"https://wandb.ai/{entity}/{w['project']}")
+        url = f"https://wandb.ai/{entity}/{w['project']}/runs/{w['id']}"
+        record["runs"].setdefault(job["id"], {})[info["name"]] = url
+        want = {t for t, c in (("best", (s or {}).get("best")), ("default", (s or {}).get("default")))
+                if c == info["name"]}
+        if version:
+            want.add(f"v{version}")
+        marker = os.path.join(cfg_dir, "wandb_tags.json")
+        done = set() if again else set((_read_json(marker) or {}).get(w["id"], []))
+        if want and not want <= done:
+            try:
+                run = api.run(path)
+                # `run.update()` also writes the summary: right after a sync, the server may
+                # not have it yet, so it is set from the run's local summary (not erased)
+                local = _local_wandb_summary(cfg_dir, w["id"])
+                if local and not keep_paths:
+                    local = clean_summary(local, run_dir)
+                empty = not dict(run.summary) and local
+                if not want <= set(run.tags) or empty:
+                    if empty:
+                        run.summary.update(local)
+                    run.tags = sorted(set(run.tags) | want)
+                    run.update()
+                    tagged += 1
+                _write_json(marker, {w["id"]: sorted(want | done)})
+            except Exception as e:  # noqa: BLE001
+                log(f"  {job['id']}/{info['name']}: could not tag the run: {e!r}")
     _write_json(os.path.join(out, "wandb.json"), record)
     log(f"W&B: {synced} runs uploaded, {tagged} tagged, {sum(len(v) for v in record['runs'].values())} "
         f"runs in {record.get('url', 'no project')}")

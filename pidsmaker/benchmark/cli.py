@@ -216,11 +216,20 @@ def cmd_wandb(argv):
     ap.add_argument("results", help="Output folder of the benchmark")
     ap.add_argument("--version", type=int, default=None,
                     help="Version of the leaderboard (default: the `version` of the spec of the jobs, if any): every run is tagged v<version>")
+    ap.add_argument("--keep_paths", action="store_true",
+                    help="Uploads the runs as they were logged. By default, they are uploaded without the paths, "
+                         "hostnames and user names of the machines that ran them")
+    ap.add_argument("--project", default=None,
+                    help="Uploads the runs to this project (default: the project they were logged to)")
+    ap.add_argument("--again", action="store_true",
+                    help="Uploads and tags again the runs already uploaded, e.g. to another --project")
+    ap.add_argument("--workers", type=int, default=8, help="Runs uploaded in parallel (default: 8)")
     opts = ap.parse_args(argv)
 
     from pidsmaker.benchmark.runner import sync_wandb
 
-    sync_wandb(opts.results, version=opts.version or "spec")
+    sync_wandb(opts.results, version=opts.version or "spec", keep_paths=opts.keep_paths,
+               project=opts.project, again=opts.again, workers=opts.workers)
     print(f"Rebuild the leaderboard to link the runs: pidsmaker benchmark leaderboard {opts.results}")
     return 0
 

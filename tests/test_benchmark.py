@@ -4,9 +4,11 @@ distribution figure. The pipeline is replaced by a small script that writes what
 
 import json
 import os
+import subprocess
 import sys
 import textwrap
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -478,6 +480,148 @@ def test_wandb_runs_and_links(fake):
     data, _ = build(out, os.path.join(out, "lb"), log=lambda m: None)
     assert data["entries"]["velox/CADETS_E3"]["wandb"] == "https://wandb.ai/x/runs/1"
     assert data["meta"]["wandb"]["project"] == "my-team/leaderboard"
+
+
+def test_tuned_files_keep_numbers_in_scientific_notation():
+    import yaml
+
+    from pidsmaker.benchmark.leaderboard import dump_yaml, extra_overrides
+
+    ov = extra_overrides(["--training.lr=1e-05", "--training.node_hid_dim=64", "--a.b=edge_type", "--a.c=1e5x"])
+    assert ov == {"training": {"lr": 1e-05, "node_hid_dim": 64}, "a": {"b": "edge_type", "c": "1e5x"}}
+    assert yaml.safe_load(dump_yaml(ov))["training"]["lr"] == 1e-05
+
+
+def _offline_run(parent, run_id="abc123"):
+    """An offline W&B run logged on the machine gpu-node7 by alice, with a record split over
+    several blocks of the .wandb file."""
+    from wandb.proto import wandb_internal_pb2 as pb
+
+    from pidsmaker.benchmark import wandb_clean
+
+    run_dir = parent / f"offline-run-20260101_000000-{run_id}"
+    (run_dir / "files" / "media").mkdir(parents=True)
+    records = []
+    r = pb.Record()
+    r.run.run_id, r.run.host, r.run.project = run_id, "gpu-node7", "leaderboard"
+    r.run.tags.extend(["velox", "/home/alice/specs/leaderboard.yml"])
+    records.append(r.SerializeToString())
+    r = pb.Record()
+    item = r.config.update.add()
+    item.key, item.value_json = "artifact_dir", json.dumps("/data1/alice/bench/out/runs/j/artifacts/")
+    records.append(r.SerializeToString())
+    r = pb.Record()
+    r.output_raw.line = "Saved to /home/alice/x on gpu-node7.cs.example.org\n" * 2000  # ~100 KB: 4 blocks
+    records.append(r.SerializeToString())
+    r = pb.Record()
+    item = r.history.item.add()
+    item.key, item.value_json = "adp", "0.75"
+    records.append(r.SerializeToString())
+    wandb_clean.write_records(str(run_dir / f"run-{run_id}.wandb"), records)
+    files = run_dir / "files"
+    (files / "wandb-metadata.json").write_text(json.dumps(
+        {"host": "gpu-node7", "username": "alice", "executable": "/home/alice/env/bin/python"}))
+    (files / "wandb-summary.json").write_text(json.dumps({"adp": 0.75, "scores": "/data1/alice/bench/s.svg"}))
+    (files / "output.log").write_text("Run on gpu-node7 by alice in /data1/alice/bench\n")
+    (files / "media" / "scores.pkl").write_bytes(b"\x80\x04/data1/alice/bench/s.parquet")
+    (files / "media" / "plot.png").write_bytes(b"\x89PNG\x00\x01")
+    (files / "media" / "weights.pt").symlink_to(parent / "missing.pt")
+    return run_dir, records
+
+
+def test_wandb_runs_are_copied_without_the_names_of_the_machine(tmp_path):
+    from wandb.proto import wandb_internal_pb2 as pb
+
+    from pidsmaker.benchmark import wandb_clean
+
+    run_dir, records = _offline_run(tmp_path)
+    log = run_dir / "run-abc123.wandb"
+    assert wandb_clean.read_records(str(log)) == records
+    data = log.read_bytes()
+    assert len(data) > 3 * wandb_clean.BLOCK
+    wandb_clean.write_records(str(tmp_path / "again.wandb"), records)
+    assert (tmp_path / "again.wandb").read_bytes() == data
+    # A record cut by the end of the file (a run still logging) is left out
+    (tmp_path / "cut.wandb").write_bytes(data[:2 * wandb_clean.BLOCK])
+    assert wandb_clean.read_records(str(tmp_path / "cut.wandb")) == records[:2]
+
+    copy = wandb_clean.clean_offline_run(str(run_dir), str(tmp_path / "clean"))
+    assert os.path.basename(copy) == run_dir.name
+    cleaned = wandb_clean.read_records(os.path.join(copy, "run-abc123.wandb"))
+    assert len(cleaned) == len(records) and cleaned[3] == records[3]  # unchanged records are kept as is
+    text = b"".join(cleaned).decode("utf-8", "replace")
+    for name in ("alice", "gpu-node7", "example.org"):
+        assert name not in text
+    rec = pb.Record()
+    rec.ParseFromString(cleaned[0])
+    assert rec.run.host == "<host>" and rec.run.run_id == "abc123" and rec.run.tags[0] == "velox"
+    rec.ParseFromString(cleaned[1])
+    assert json.loads(rec.config.update[0].value_json).startswith("<artifact_dir>")
+    files = os.path.join(copy, "files")
+    for f in ("wandb-metadata.json", "wandb-summary.json", "output.log"):
+        content = open(os.path.join(files, f)).read()
+        assert "alice" not in content and "gpu-node7" not in content
+    assert json.load(open(os.path.join(files, "wandb-summary.json")))["adp"] == 0.75
+    assert sorted(os.listdir(os.path.join(files, "media"))) == ["plot.png"]  # no pickle with paths, no link
+    summary = wandb_clean.clean_summary({"adp": 0.5, "dir": "/home/alice/x", "on": "gpu-node7"}, str(run_dir))
+    assert summary["adp"] == 0.5 and "alice" not in summary["dir"] and summary["on"] == "<host>"
+
+
+def test_wandb_sync_uploads_a_clean_copy_of_each_run(fake, monkeypatch):
+    import wandb
+
+    out, _, _, _ = run(fake, write_spec(fake, SPEC), systems=["velox"], datasets=["CADETS_E3"],
+                       wandb_project="my-team/leaderboard")
+    cfg_dir = os.path.join(out, "runs", "velox__CADETS_E3", "lr0.001_h64")
+    run_id = json.load(open(os.path.join(cfg_dir, "info.json")))["wandb"]["id"]
+    (Path(cfg_dir) / "wandb").mkdir()
+    run_dir, _ = _offline_run(Path(cfg_dir) / "wandb", run_id)
+    uploaded = []
+
+    def fake_run(cmd, **kw):
+        src = cmd[cmd.index("sync") + 1]
+        text = open(os.path.join(src, f"run-{run_id}.wandb"), "rb").read()
+        uploaded.append((cmd, b"alice" in text))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    class FakeRun:
+        def __init__(self):
+            self.tags, self.summary, self.updates = [], {}, 0
+
+        def update(self):
+            self.updates += 1
+
+    server = {}
+
+    class FakeApi:
+        default_entity = "my-team"
+
+        def __init__(self, timeout=None):
+            pass
+
+        def run(self, path):
+            return server.setdefault(path, FakeRun())
+
+    monkeypatch.setattr(runner_mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(wandb, "Api", FakeApi)
+    record = runner_mod.sync_wandb(out, version=1, log=lambda m: None)
+    assert len(uploaded) == 1 and not uploaded[0][1]  # a clean copy
+    cmd = uploaded[0][0]
+    assert cmd[cmd.index("--project") + 1] == "leaderboard" and cmd[cmd.index("--entity") + 1] == "my-team"
+    assert os.path.exists(run_dir / f"run-{run_id}.wandb.synced")
+    tagged = server[f"my-team/leaderboard/{run_id}"]
+    assert "v1" in tagged.tags and tagged.summary == {"adp": 0.75, "scores": tagged.summary["scores"]}
+    assert "alice" not in tagged.summary["scores"]
+    assert record["runs"]["velox__CADETS_E3"]["lr0.001_h64"].endswith(f"/leaderboard/runs/{run_id}")
+    # Run again: nothing to upload or tag; --again into another project: both again
+    runner_mod.sync_wandb(out, version=1, log=lambda m: None)
+    assert len(uploaded) == 1 and tagged.updates == 1
+    record = runner_mod.sync_wandb(out, version=1, log=lambda m: None, project="other", again=True)
+    assert len(uploaded) == 2 and uploaded[1][0][uploaded[1][0].index("--project") + 1] == "other"
+    assert f"my-team/other/{run_id}" in server and record["project"] == "other"
+    # As logged, with --keep_paths
+    runner_mod.sync_wandb(out, version=1, log=lambda m: None, again=True, keep_paths=True)
+    assert uploaded[2][1]
 
 
 def test_rcaid_kmeans_medians_are_saved_with_the_weights():
