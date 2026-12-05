@@ -30,6 +30,8 @@ PIDSMaker reimplements state-of-the-art intrusion detection systems as YAML conf
 | **E-GraphSAGE** | <span class="pm-family pm-family--net">Network</span> | `egraphsage` | [IEEE/IFIP NOMS 2022](https://arxiv.org/abs/2103.16329){ .pm-chip .pm-chip--link title="Paper of E-GraphSAGE" } |
 | **Anomal-E** | <span class="pm-family pm-family--net">Network</span> | `anomal_e` | [Knowledge-Based Systems 2022](https://arxiv.org/abs/2207.06819){ .pm-chip .pm-chip--link title="Paper of Anomal-E" } |
 
+[Rule-based detection](../features/rules.md) (`rules`, and `rules_network` on network datasets) is also available, to compare them with a detector that has no model.
+
 Run any of them with its config name and a dataset:
 
 <div class="pm-families" markdown>

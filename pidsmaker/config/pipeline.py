@@ -32,6 +32,7 @@ from .config import (
     UNCERTAINTY_EXP_YML_FOLDER,
     Arg,
 )
+from .rulesets import RULES_FOLDER, get_ruleset_file, load_ruleset, ruleset_hash
 from .schemas import benign_training, drops_noise_events, get_schema, get_schema_by_name
 
 
@@ -338,6 +339,23 @@ def set_immutable_cfg(cfg):
         tgn_loader_cfg.fix_buggy_orthrus_TGN = True
         tgn_loader_cfg.directed = True
 
+
+def uses_rules(cfg):
+    """Whether attacks are detected by rules, without any model."""
+    return (cfg.training.used_method or "").strip() == "rules"
+
+
+def get_ruleset_text(cfg):
+    """Content of the ruleset file. It is read once per config, so that editing the file during a
+    run changes neither the rules of this run nor the folders of its tasks."""
+    path = get_ruleset_file(cfg.training.rules.ruleset, os.path.join(ROOT_PROJECT_PATH, "config"))
+    if getattr(cfg, "_ruleset_path", None) != path:
+        with open(path) as f:
+            cfg._ruleset_text = f.read()
+        cfg._ruleset_path = path
+    return cfg._ruleset_text
+
+
 def get_cleaning_methods_from_cfg(cfg):
     cleaning = getattr(cfg.construction, "cleaning", None)
     used_methods = getattr(cleaning, "used_methods", None) if cleaning is not None else None
@@ -402,6 +420,8 @@ UNHASHED_DEFAULT_ARGS = {
         "encoder.shadewatcher": {"hidden_dims": (32, 16), "kg_dim": 32, "kg_neg_ratio": 2, "kg_margin": 1.0},
         "decoder.predict_edge_contrastive.inner_product.negate": False,
         "decoder.few_shot.decoder.predict_edge_contrastive.inner_product.negate": False,
+        # Rule-based detection
+        "rules": None,
         # ProGrapher
         "encoder.textrcnn": {"sequence_length": 128, "num_layers": 5, "rnn_type": "lstm"},
         "decoder.predict_snapshot_embedding": {"decoder": "none", "top_k": 0},
@@ -510,6 +530,7 @@ TASK_SUMMARY_ARGS = {
             ("node_out_dim", "node_out_dim"),
             ("grad_accumulation", "grad_accumulation"),
         ],
+        [("ruleset", "rules.ruleset"), ("tag_reset", "rules.tag_reset")],
         [
             ("encoder", "encoder.used_methods"),
             ("objective", "decoder.used_methods"),
@@ -600,6 +621,11 @@ def set_task_paths(cfg, subtask_concat_value=None):
                 cfg._restart_from_scratch
             ):  # to start from a brand new folder, we generate a random id to add to the hash
                 restart_values += [cfg._run_random_seed]
+        if task == "training" and uses_rules(cfg):  # to run the detection again if they are edited
+            restart_values += [
+                f"ruleset_hash={ruleset_hash(get_ruleset_text(cfg))}",
+                f"local_networks={getattr(cfg.dataset, 'local_networks', [])}",
+            ]
         if subtask_concat_value is not None:
             if task == subtask_concat_value["subtask"]:
                 restart_values += [subtask_concat_value["concat_value"]]
@@ -786,6 +812,8 @@ def check_args(args):
     config_root = os.path.join(ROOT_PROJECT_PATH, "config")
     available_models = set()
     for root, _, files in os.walk(config_root):
+        if os.path.relpath(root, config_root) == RULES_FOLDER:
+            continue  # rulesets, not systems
         for f in files:
             if f.endswith(".yml"):
                 available_models.add(f[:-4])
@@ -943,6 +971,14 @@ def check_edge_cases(cfg):
     We want to check all errors prior to running the framework here.
     Yield EnvironmentError to be handled in tests.
     """
+    if uses_rules(cfg):
+        check_rules(cfg)
+        check_tokenization(cfg)
+        check_cleaning(cfg)
+        check_evaluation(cfg)
+        check_triage(cfg)
+        return
+
     decoders = cfg.training.decoder.used_methods
     use_tgn_neigh_loader = "tgn_last_neighbor" in cfg.batching.intra_graph_batching.used_methods
     use_tgn = "tgn" in cfg.training.encoder.used_methods
@@ -1105,6 +1141,30 @@ def check_edge_cases(cfg):
     check_triage(cfg)
 
 
+def check_rules(cfg):
+    """Checks the ruleset and the args of the rule-based detection, which has no model."""
+    ruleset = load_ruleset(get_ruleset_text(cfg))
+    if cfg.training.rules.tag_reset is None:
+        raise ValueError("Missing `training.rules.tag_reset`.")
+
+    if not ruleset.applicable_to(get_schema(cfg)).rules:
+        raise ValueError(
+            f"No rule of `training.rules.ruleset={cfg.training.rules.ruleset}` applies to "
+            f"{cfg.dataset.name}, whose events have other types or attributes. Use `rules` on "
+            "provenance datasets and `rules_network` on network datasets, or write a ruleset."
+        )
+    if cfg.transformation.used_methods.strip() != "none":
+        raise ValueError(
+            "Rules follow the events as they happened: `training.used_method=rules` requires "
+            f"`transformation.used_methods=none`, found `{cfg.transformation.used_methods}`."
+        )
+    if cfg.featurization.used_method.strip() != "none":
+        raise ValueError(
+            "Rules do not use features: `training.used_method=rules` requires "
+            f"`featurization.used_method=none`, found `{cfg.featurization.used_method}`."
+        )
+
+
 # Featurization methods whose args are checked, with the args that are not read
 FEATURIZATION_UNUSED_ARGS = {
     "word2vec": ["epochs", "alpha"],
@@ -1119,6 +1179,8 @@ FEATURIZATION_UNUSED_ARGS = {
 def check_featurization(cfg):
     """Checks that the args of the used featurization method are set."""
     method = cfg.featurization.used_method.strip()
+    if method == "none":
+        raise ValueError("`featurization.used_method=none` requires `training.used_method=rules`.")
     if method not in FEATURIZATION_UNUSED_ARGS:
         return
     method_cfg = getattr(cfg.featurization, method)

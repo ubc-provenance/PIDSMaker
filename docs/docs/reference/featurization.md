@@ -9,6 +9,7 @@ Featurization methods are used to transform textual attributes of entities (e.g.
 Some methods like `word2vec` and `doc2vec` learn this vector from the text corpus, while others like `hierarchical_hashing` compute the vector in a deterministic way. 
 
 Other methods like `only_type` and `only_ones` simply skip this embedding step and assign either a one-hot encoded type or ones to each entity. Those methods thus do not require any specific argument.
+`none` creates no feature at all, for [rule-based detection](../features/rules.md).
 In all methods, the resulting vectors are used as node features during the `training` task.
 
 The `graph2vec` method (ProGrapher) embeds each time-window graph as a whole rather than its nodes: the Weisfeiler-Lehman rooted subgraphs of all nodes, built from node and edge types up to depth `wl_iterations`, are the words of a document embedded with doc2vec (PV-DBOW). The model is trained on the snapshots of `training_split`, then the embedding of every snapshot is inferred (`infer_epochs`) and stored in its graph, with the rooted subgraphs of its nodes; nodes only get their type as features. It is used by the `textrcnn` encoder and the `predict_snapshot_embedding` objective.
