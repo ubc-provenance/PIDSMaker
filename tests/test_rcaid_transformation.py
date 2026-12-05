@@ -177,14 +177,14 @@ def _check_same(G, use_pruning, tmp_path, seed=0):
     # Saved without building the result, from the graph and from its stored columns
     np.random.seed(seed)
     transformation_rcaid_pseudo_graph.transform_and_save(G.copy(), cfg, tmp_path / "a.pt")
-    assert _signature(torch.load(tmp_path / "a.pt")) == ref
+    assert _signature(torch.load(tmp_path / "a.pt", weights_only=False)) == ref
 
     save_graph(G, tmp_path / "in.pt")
     cols = load_graph_columns(tmp_path / "in.pt")
     if cols is not None:
         np.random.seed(seed)
         transformation_rcaid_pseudo_graph.transform_columns_and_save(cols, cfg, tmp_path / "b.pt")
-        assert _signature(torch.load(tmp_path / "b.pt")) == ref
+        assert _signature(torch.load(tmp_path / "b.pt", weights_only=False)) == ref
     return expected
 
 
@@ -325,7 +325,7 @@ def test_rcaid_task_parallel_matches_sequential(tmp_path, monkeypatch, from_colu
         files = [p for p in out.glob("*/*")]
         assert len(files) == len(expected)
         for p in files:
-            assert _signature(torch.load(p)) == expected[p.name], (num_workers, p.name)
+            assert _signature(torch.load(p, weights_only=False)) == expected[p.name], (num_workers, p.name)
 
 
 def test_rcaid_task_parallel_error(tmp_path, monkeypatch):

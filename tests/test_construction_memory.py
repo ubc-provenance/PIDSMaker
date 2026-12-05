@@ -65,4 +65,4 @@ def test_split2nodes_with_day_node_sets(tmp_path):
         "test": {"2", "10", "11", "12", "13"},
     }
     assert from_disk == from_graphs == from_days == expected
-    assert torch.load(os.path.join(cfg.construction._dicts_dir, "split2nodes.pkl")) == expected
+    assert torch.load(os.path.join(cfg.construction._dicts_dir, "split2nodes.pkl"), weights_only=False) == expected

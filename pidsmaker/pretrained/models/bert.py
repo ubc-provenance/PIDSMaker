@@ -50,7 +50,11 @@ class ProvenanceBERT(BertPreTrainedModel):
     BertModel (encoder) + BertOnlyMLMHead (prediction head).
     """
 
-    _tied_weights_keys = ["predictions.decoder.bias", "cls.predictions.decoder.weight"]
+    # Tied parameter -> parameter it is tied to (same as BertForMaskedLM since transformers 5)
+    _tied_weights_keys = {
+        "cls.predictions.decoder.weight": "bert.embeddings.word_embeddings.weight",
+        "cls.predictions.decoder.bias": "cls.predictions.bias",
+    }
 
     def __init__(self, config: BertConfig):
         super().__init__(config)

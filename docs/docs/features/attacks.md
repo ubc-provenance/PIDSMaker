@@ -26,7 +26,7 @@ With `construction.mimicry_edge_num` set to N > 0, PIDSMaker adds N such events 
 <ol class="pm-steps" markdown>
 <li markdown>**Attack processes.** The attack's nodes are taken from the ground truth. Its entry points (the attack nodes without incoming events) and the processes reachable from them during the attack's time range are used as attack processes.</li>
 <li markdown>**Benign-looking events.** Until the quota is reached, a random attack process opens a random file of the dataset and performs one of 14 typical sequences of reads and writes, at a time when the process was active, a few seconds apart.</li>
-<li markdown>**Injection.** The events are added to the graph of the day of the attack. They are not written to the database.</li>
+<li markdown>**Injection.** The events are added to the graph of the day of the attack. The files of the dataset are not changed.</li>
 <li markdown>**Ground truth.** The processes and files used are saved in the `mimicry/` folder of the construction task, and added to the ground truth as attack nodes, so evaluation checks whether the detector still finds them.</li>
 </ol>
 

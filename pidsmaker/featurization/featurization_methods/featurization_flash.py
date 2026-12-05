@@ -34,7 +34,7 @@ def _edge_columns(file_path):
             cols.edge_attrs["label"] if len(cols.src) else [],
             cols.edge_attrs["time"] if len(cols.src) else [],
         )
-    graph = torch.load(file_path)
+    graph = torch.load(file_path, weights_only=False)
     nodes = list(graph.nodes)
     pos = {n: i for i, n in enumerate(nodes)}
     src, dst, labels, times = [], [], [], []

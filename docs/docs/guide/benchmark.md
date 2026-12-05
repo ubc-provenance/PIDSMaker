@@ -1,9 +1,9 @@
 ---
-title: Benchmark
+title: Resource usage
 description: Wall time, peak RAM, peak GPU memory and disk usage of the provenance and network intrusion detection systems of PIDSMaker on six datasets, measured on full runs from scratch.
 ---
 
-# Benchmark
+# Resource usage
 
 How long each system takes to run, and how much memory and disk it needs, on five provenance datasets and one network dataset. Every system runs end to end from scratch, with its default config.
 { .lead }

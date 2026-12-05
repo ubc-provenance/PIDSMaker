@@ -16,6 +16,7 @@ import torch
 from pidsmaker.detection.evaluation_methods.evaluation_utils import (
     classifier_evaluation,
     compute_discrimination_score,
+    save_score_distribution,
     compute_discrimination_tp,
     get_detected_tps,
     get_metrics_if_all_attacks_detected,
@@ -205,6 +206,10 @@ def main(val_tw_path, test_tw_path, model_epoch_dir, cfg, tw_to_malicious_nodes,
         )
         plot_scores_neat(scores_list, y_list, edges_list, edge2attack, neat_scores_img_file, thr)
         del scores_list, y_list, edges_list
+    save_score_distribution(
+        os.path.join(out_dir, f"distribution_{model_epoch_dir}.svg"),
+        scores, y_truth, edges, edge2attack, thr, "edge",
+    )
     stats = classifier_evaluation(y_truth, y_preds, scores)
 
     fps, tps, precision, recall = get_metrics_if_all_attacks_detected(

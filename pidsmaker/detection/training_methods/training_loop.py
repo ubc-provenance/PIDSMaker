@@ -33,6 +33,27 @@ from pidsmaker.utils.utils import PeakCPUMemory, get_device, log, log_tqdm, set_
 from . import inference_loop
 
 
+def seeded_inference(cfg, **kwargs):
+    """`inference_loop.main` with its own random stream, seeded with the training seed: the
+    random draws of the inference (e.g. the negative edges of contrastive objectives) do not
+    depend on those of the training before it, so that weights loaded with `--from_weights`
+    infer as the trained model. The random state of the training is restored afterwards."""
+    import random
+
+    devices = [torch.cuda.current_device()] if torch.cuda.is_available() else []
+    np_state, py_state = np.random.get_state(), random.getstate()
+    try:
+        with torch.random.fork_rng(devices=devices):
+            seed = cfg.training.seed or 0
+            torch.manual_seed(seed)
+            np.random.seed(seed)
+            random.seed(seed)
+            return inference_loop.main(cfg=cfg, **kwargs)
+    finally:
+        np.random.set_state(np_state)
+        random.setstate(py_state)
+
+
 def main(cfg):
     """Main training loop executing self-supervised pretraining and optional few-shot fine-tuning.
 
@@ -79,7 +100,7 @@ def main(cfg):
         all_data=(val_data, test_data),
     )
     if cfg._from_weights:
-        model.load_state_dict(torch.load(os.path.join(cfg._from_weights_path, "state_dict.pkl")))
+        model.load_state_dict(torch.load(os.path.join(cfg._from_weights_path, "state_dict.pkl"), weights_only=False))
     optimizer = optimizer_factory(cfg, parameters=set(model.parameters()))
     stable_optim = cfg.training.stable_optim
 
@@ -117,8 +138,12 @@ def main(cfg):
     if use_few_shot:
         num_epochs += 1  # in few-shot, the first epoch is without ssl training
 
-    # FLASH: a sequence of GNN snapshots, each trained on the nodes still misclassified
+    # FLASH: a sequence of GNN snapshots, each trained on the nodes still misclassified (saved
+    # with the weights, and loaded with them by --from_weights)
     model.flash_ensemble = flash_snapshot_ensemble(cfg)
+    ensemble_file = os.path.join(cfg._from_weights_path, "flash_ensemble.pkl")
+    if cfg._from_weights and model.flash_ensemble is not None and os.path.exists(ensemble_file):
+        model.flash_ensemble.states = torch.load(ensemble_file, weights_only=False)
 
     for epoch in range(0, num_epochs):
         print(flush=True)  # Blank line between the logs of epochs
@@ -277,18 +302,21 @@ def main(cfg):
             model.load_state_dict(best_model)
             model.to_device(device)
 
-        # Per-epoch checkpoints are only needed by the visualizer's epoch selector.
-        # Opt-in via `--save_for_viz`; otherwise skip — the pipeline evaluates from
-        # the in-memory best model and never reloads these from disk.
-        if cfg._save_for_viz:
+        # Per-epoch checkpoints, for the visualizer's epoch selector (`--save_for_viz`) or to
+        # keep the weights (`--save_weights`, with `--keep_best_epoch_only` only those of the
+        # best epoch are kept); otherwise skipped: the pipeline evaluates from the in-memory
+        # model and never reloads them from disk.
+        if cfg._save_for_viz or getattr(cfg, "_save_weights", False):
             gnn_models_dir = cfg.training._trained_models_dir
             model_path = os.path.join(gnn_models_dir, f"model_epoch_{epoch}")
             save_model(model, model_path)
+            if getattr(model, "flash_ensemble", None) is not None and model.flash_ensemble.states:
+                torch.save(model.flash_ensemble.states, os.path.join(model_path, "flash_ensemble.pkl"))
 
         # Test
         if (epoch + 1) % 2 == 0 or epoch == 0:
-            test_stats = inference_loop.main(
-                cfg=cfg,
+            test_stats = seeded_inference(
+                cfg,
                 model=model,
                 val_data=val_data,
                 test_data=test_data,
@@ -314,8 +342,8 @@ def main(cfg):
     # After training
     if best_epoch_mode:
         model.load_state_dict(best_model)
-        test_stats = inference_loop.main(
-            cfg=cfg,
+        test_stats = seeded_inference(
+            cfg,
             model=model,
             val_data=val_data,
             test_data=test_data,

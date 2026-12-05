@@ -759,6 +759,28 @@ def attack_hits(nodes, node2attacks):
     return np.array(positions, dtype=np.int64), attacks
 
 
+def attack_ids(nodes, node2attacks, n):
+    """Attack of each item of `nodes` (the lowest when it is in several), -1 when in none."""
+    ids = np.full(n, -1, dtype=np.int64)
+    positions, attacks = attack_hits(nodes, node2attacks)
+    for i, atts in zip(positions.tolist(), attacks):
+        ids[i] = min(atts)
+    return ids
+
+
+def save_score_distribution(out_file, scores, y_truth, nodes, node2attacks, threshold, unit):
+    """Writes the SVG of the distribution of the scores (see plot.score_distribution_svg). Never
+    fails the evaluation."""
+    from pidsmaker.detection.evaluation_methods.plot import write_score_distribution_svg
+    from pidsmaker.utils.utils import log
+
+    try:
+        ids = attack_ids(nodes, node2attacks, len(scores))
+        write_score_distribution_svg(out_file, scores, y_truth, ids, threshold=threshold, unit=unit)
+    except Exception as e:  # noqa: BLE001
+        log(f"Warning: could not plot the score distribution: {e!r}")
+
+
 def take_items(nodes, idx):
     """Items of `nodes` at the positions `idx` (`nodes.take(idx)` for lazy sequences)."""
     if hasattr(nodes, "take"):
@@ -822,7 +844,7 @@ def plot_detected_attacks_vs_precision(scores, nodes, node2attacks, labels, out_
     )
 
     # Calculate area under the curve for % detected attacks vs precision
-    area_under_curve = np.trapz(max_detected_attacks_percentages, unique_precisions) / 100
+    area_under_curve = np.trapezoid(max_detected_attacks_percentages, unique_precisions) / 100
     if out_file is None:
         return area_under_curve
 
@@ -902,7 +924,7 @@ def plot_recall_vs_precision(scores, nodes, node2attacks, labels, out_file):
         max_recalls.append(np.max(recall_list))
 
     # Calculate area under the curve for recall vs precision
-    area_under_curve = np.trapz(max_recalls, unique_precisions) / 100
+    area_under_curve = np.trapezoid(max_recalls, unique_precisions) / 100
 
     # Plotting
     plt.figure(figsize=(10, 6))
@@ -945,10 +967,10 @@ def plot_discrimination_metric(scores, y_truth, out_file):
     # Compute the raw separation area
     if mask.sum() > 0:
         # Positive overlap exists
-        raw_area = np.trapz(top_anomalous_scores[mask] - top_benign_scores[mask], dx=1)
+        raw_area = np.trapezoid(top_anomalous_scores[mask] - top_benign_scores[mask], dx=1)
     else:
         # No positive overlap; compute negative area
-        raw_area = -np.trapz(top_benign_scores - top_anomalous_scores, dx=1)
+        raw_area = -np.trapezoid(top_benign_scores - top_anomalous_scores, dx=1)
 
     # Calculate the range of scores (y-axis normalization)
     max_score = max(top_anomalous_scores.max(), top_benign_scores.max())

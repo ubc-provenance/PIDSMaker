@@ -1,0 +1,66 @@
+# The benchmark of the leaderboard of the docs (docs/docs/guide/leaderboard.md): every system of
+# PIDSMaker on the nine datasets, each tuned with a coordinate search over its learning rate and
+# embedding size (emb), each config trained 5 times (training seed + 0..4), the best config of each sweep being the one with the
+# highest mean adp_score over its runs (the leaderboard shows the mean ± std).
+#
+#   pidsmaker benchmark run leaderboard --out bench/ --parallel 4
+#
+# The leaderboard of the docs is run on three machines (--shard 1/3, 2/3, 3/3), merged, and
+# published with its runs on W&B and its best models on Hugging Face:
+#   pidsmaker benchmark run leaderboard --out bench/ --shard 1/3 --parallel 4 \
+#       --wandb_project pidsmaker-bench/leaderboard
+#   pidsmaker benchmark merge bench_all/ bench/ bench_machine2/ bench_machine3/
+#   pidsmaker benchmark wandb bench_all/
+#   pidsmaker benchmark upload bench_all/ --repo pidsmaker/leaderboard
+#   pidsmaker benchmark leaderboard bench_all/ --out docs/docs/assets/leaderboard \
+#       --config-dir config/tuned_baselines
+#
+# Velox + SPIDER needs the SPIDER weights (docs: Pretrained encoders): set
+# PIDSMAKER_SPIDER_WEIGHTS to their folder, or leave it out with --systems.
+name: leaderboard
+description: The leaderboard of the docs (18 systems, 9 datasets), each searched.
+
+datasets: [CADETS_E3, THEIA_E3, CLEARSCOPE_E3, CLEARSCOPE_E5, THEIA_E5, optc_h051, optc_h201, optc_h501, ATLASV2_EDR]
+
+search:
+  training.lr: [1, 0.1, 10]           # x the default lr of the system
+  training.node_hid_dim: [0.5, 2]     # x the default emb, at the best lr
+follow:
+  training.node_out_dim: training.node_hid_dim   # when equal by default
+metric: adp_score
+tiebreak: discrimination
+run_n_times: 5                  # each config 5 times, ranked by adp_score_mean
+costs: leaderboard_costs.json   # hours per job of the previous runs, to balance --shard
+version: 1                      # v1 of the leaderboard: docs data, Hugging Face folder and W&B tag v1
+
+systems:
+  # The fastest first (sweep times of the previous runs), so that most results come early.
+  # --shard balances the machines with the estimated hours of each job, in leaderboard_costs.json
+  lares:
+    args: [--batching.edge_features=edge_type]
+  anomal_e:
+    args: [--batching.edge_features=edge_type]
+  threatrace: {}
+  velox_spider:
+    model: pretrained_velox
+    name: Velox + SPIDER
+    args: ["--featurization.pretrained.weights_path=${PIDSMAKER_SPIDER_WEIGHTS}"]
+    dataset_args:
+      CADETS_E3: [--training.num_epochs=22]   # as in the SPIDER paper
+  egraphsage:
+    args: [--batching.edge_features=edge_type]
+  magic: {}
+  argus:
+    args: [--batching.edge_features=edge_type]   # network IDSs on provenance datasets
+  flash: {}
+  rcaid: {}
+  nodlink: {}
+  velox: {}
+  euler: {}
+  orthrus: {}
+  kairos: {}
+  prographer:
+    args: [--evaluation.used_method=node_evaluation]  # per node, to be ranked on adp_score
+  shadewatcher: {}
+  ocrapt: {}
+  jbeil: {}

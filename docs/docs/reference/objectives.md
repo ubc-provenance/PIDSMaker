@@ -24,23 +24,33 @@ An objective consists of a loss function and a decoder. Node-level objectives co
 
 Objectives are not tied to a family of datasets, except `predict_node_type`, which needs at least two node types: network datasets only have hosts (see [Running across families](../guide/systems.md#running-across-families) for the combinations that are tested). On network datasets, `predict_edge_type` predicts the `operation` of events (e.g. `LogOn`), or the attribute set as edge type with `construction.edge_type` (e.g. `logon_type`).
 
-`predict_edge_contrastive`
-:   Link prediction: the decoder scores the edges of the graph against negative edges. `loss` is `bce` (default), `ap`, the surrogate average precision loss of Argus, or `bpr`, the pairwise ranking loss of ShadeWatcher between each negative edge and the positive edge it was drawn for. `neg_sampling` draws the negatives: `shuffle_dst` (default) pairs each source with the destination of another edge, `uniform` and `uniform_dst` draw uniform nodes (`neg_ratio` negatives per edge), and `tgn` uses destinations embedded by the TGN (requires `batching.intra_graph_batching.tgn_last_neighbor.negative_destinations`). With the `inner_product` decoder, `inner_product.negate` scores edges by the negated inner product, as ShadeWatcher, whose inner product is the probability that two entities would not interact.
-
-`autoencode_edge_embeddings`
-:   The edge autoencoder of LARES: edge embeddings combine the embeddings of the two nodes with the edge features (gated skip connection, `use_edge_feats`), and edges are scored by their reconstruction error.
-
-`deep_graph_infomax`
-:   Deep Graph Infomax on edge embeddings, as in Anomal-E: edges are scored by the reconstruction error of their embedding by a PCA (`pca_components`) fitted on the training edges.
-
-`predict_snapshot_embedding`
-:   The objective of ProGrapher, used with the `textrcnn` encoder: the loss of a time window is the L2 distance between its graph2vec embedding and the embedding predicted from the previous windows. At inference, each node of the window gets the score of the window weighted by the rank of its key indicator: the rooted subgraphs (RSGs) of the window are ranked by how much more likely they are under the actual embedding than under the prediction, and a node gets `score × (1 − rank / #RSGs)` from the best-ranked RSG rooted at it. The maximum node score of a window is the window's score, so the same losses serve `tw_evaluation` and `node_evaluation`. With `top_k`, only the nodes of the `top_k` first RSGs keep a score. Its validation score (`best_model_selection: best_val_score`) is the opposite of the mean validation error.
-
 `autoencode_edge_embeddings`, `deep_graph_infomax` and `predict_snapshot_embedding` have no decoder (`decoder: none`).
 
-`predict_edge_type` also accepts `loss: AMS`, an additive margin softmax configured in its `AMS` section.
+## Objectives in detail
 
-`predict_edge_supervised` is the only supervised objective: it learns from attack edges that you provide. See [Supervised Fine-Tuning](../features/supervised.md).
+### `predict_edge_type`
+
+Besides its default loss, it accepts `loss: AMS`, an additive margin softmax configured in its `AMS` section.
+
+### `predict_edge_contrastive`
+
+Link prediction: the decoder scores the edges of the graph against negative edges. `loss` is `bce` (default), `ap`, the surrogate average precision loss of Argus, or `bpr`, the pairwise ranking loss of ShadeWatcher between each negative edge and the positive edge it was drawn for. `neg_sampling` draws the negatives: `shuffle_dst` (default) pairs each source with the destination of another edge, `uniform` and `uniform_dst` draw uniform nodes (`neg_ratio` negatives per edge), and `tgn` uses destinations embedded by the TGN (requires `batching.intra_graph_batching.tgn_last_neighbor.negative_destinations`). With the `inner_product` decoder, `inner_product.negate` scores edges by the negated inner product, as ShadeWatcher, whose inner product is the probability that two entities would not interact.
+
+### `autoencode_edge_embeddings`
+
+The edge autoencoder of LARES: edge embeddings combine the embeddings of the two nodes with the edge features (gated skip connection, `use_edge_feats`), and edges are scored by their reconstruction error.
+
+### `deep_graph_infomax`
+
+Deep Graph Infomax on edge embeddings, as in Anomal-E: edges are scored by the reconstruction error of their embedding by a PCA (`pca_components`) fitted on the training edges.
+
+### `predict_snapshot_embedding`
+
+The objective of ProGrapher, used with the `textrcnn` encoder: the loss of a time window is the L2 distance between its graph2vec embedding and the embedding predicted from the previous windows. At inference, each node of the window gets the score of the window weighted by the rank of its key indicator: the rooted subgraphs (RSGs) of the window are ranked by how much more likely they are under the actual embedding than under the prediction, and a node gets `score × (1 − rank / #RSGs)` from the best-ranked RSG rooted at it. The maximum node score of a window is the window's score, so the same losses serve `tw_evaluation` and `node_evaluation`. With `top_k`, only the nodes of the `top_k` first RSGs keep a score. Its validation score (`best_model_selection: best_val_score`) is the opposite of the mean validation error.
+
+### `predict_edge_supervised`
+
+The only supervised objective: it learns from attack edges that you provide. See [Supervised Fine-Tuning](../features/supervised.md).
 
 ## Arguments
 

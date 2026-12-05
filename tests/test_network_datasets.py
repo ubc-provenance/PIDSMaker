@@ -65,7 +65,7 @@ def lanl_database(tmp_path_factory, artifact_dir, device):
     subprocess.run(
         [
             sys.executable,
-            os.path.join(ROOT, "dataset_preprocessing/lanl/create_database_lanl.py"),
+            os.path.join(ROOT, "dataset_preprocessing/lanl/build_dataset_lanl.py"),
             "LANL",
             "--auth_file",
             auth,
@@ -190,6 +190,22 @@ class TestLANL:
     def test_systems(self, system):
         main.main(prepare_cfg(system))
 
+    def test_lares_paper_evaluation(self):
+        """The two-stage evaluation of the LARES paper, from the CLI arguments of lares.yml."""
+        from pidsmaker.tasks import evaluation
+
+        cfg = prepare_cfg(
+            "lares",
+            custom_args=[
+                ("evaluation.used_method", "host_two_stage_evaluation"),
+                ("evaluation.best_model_selection", "best_mcc"),
+            ],
+        )
+        main.main(cfg)
+        stats = evaluation.main(cfg)
+        assert "selected_hosts" in stats and "rank_of_host_9660" in stats
+        assert "adp_score" not in stats
+
     def test_edge_type_attribute(self):
         main.main(prepare_cfg("velox", custom_args=[("construction.edge_type", "logon_type")]))
 
@@ -254,6 +270,76 @@ class TestNIDSOnProvenanceDatasets:
         if system in ["argus", "lares", "egraphsage", "anomal_e"]:
             custom_args.append(("batching.edge_features", "edge_type"))
         main.main(prepare_cfg(system, dataset="CLEARSCOPE_E3", custom_args=custom_args))
+
+
+@pytest.mark.parametrize("dataset", ["CLEARSCOPE_E3", "LANL"])
+def test_lares_edge_evaluation(dataset):
+    """LARES is evaluated per edge by default, on its merged edges, with an ADP: on node-level
+    (CLEARSCOPE_E3) and event-level (LANL) ground truth."""
+    import math
+
+    import numpy as np
+
+    from pidsmaker.tasks import evaluation
+
+    custom_args = [("batching.edge_features", "edge_type")] if dataset == "CLEARSCOPE_E3" else []
+    cfg = prepare_cfg("lares", dataset=dataset, custom_args=custom_args)
+    assert cfg.evaluation.used_method == "edge_evaluation"
+    assert cfg.evaluation.best_model_selection == "best_adp"
+    assert cfg.transformation.used_methods == "merge_edges"
+    main.main(cfg)
+    stats = evaluation.main(cfg)
+    assert math.isfinite(stats["adp_score"]) and math.isfinite(stats["discrimination"])
+    if dataset == "LANL":
+        # Merged edges are labelled by their events (the test graphs of the CLEARSCOPE_E3 sample
+        # have no attack: see `test_merged_edges_labels` for node-level ground truth)
+        y_truth = torch.load(stats["scores_file"], weights_only=False)["y_truth"]
+        assert np.asarray(y_truth).sum() > 0
+
+
+def test_merged_edges_labels(tmp_path, monkeypatch):
+    """On datasets with node-level ground truth, a merged edge has the time and type of its first
+    event, so `edge_evaluation` labels it malicious when its first event is a malicious event of
+    the ground truth (e.g. between two attack nodes during an attack)."""
+    import networkx as nx
+    import numpy as np
+
+    from pidsmaker.detection.evaluation_methods import edge_evaluation
+    from pidsmaker.preprocessing.transformation_methods import transformation_merge_edges
+    from pidsmaker.utils.loss_files import write_losses
+
+    cfg = prepare_cfg("lares", dataset="CLEARSCOPE_E3", custom_args=[("batching.edge_features", "edge_type")])
+    rel2id = get_rel2id(cfg)
+    G = nx.MultiDiGraph()
+    G.add_nodes_from((n, {"node_type": "subject"}) for n in (1, 2, 3))
+    events = [  # (src, dst, time, type): 1 and 2 are attack nodes, the attack starts at time 10
+        (1, 2, 12, "EVENT_READ"), (1, 2, 15, "EVENT_WRITE"), (1, 2, 11, "EVENT_WRITE"),  # malicious
+        (2, 1, 5, "EVENT_READ"), (2, 1, 13, "EVENT_READ"),  # first event before the attack
+        (1, 3, 14, "EVENT_READ"),  # benign node
+    ]
+    for u, v, t, label in events:
+        G.add_edge(u, v, time=t, label=label)
+    ground_truth = {(str(u), str(v), t, label) for u, v, t, label in events if t >= 10 and v != 3}
+    monkeypatch.setattr(edge_evaluation, "get_ground_truth_edges", lambda cfg: ground_truth)
+
+    H = transformation_merge_edges.main(G, cfg)
+    merged = sorted(H.edges(data=True), key=lambda e: e[2]["time"])
+    assert [(u, v, d["time"], d["count"]) for u, v, d in merged] == [(2, 1, 5, 2), (1, 2, 11, 3), (1, 3, 14, 1)]
+    columns = {
+        "loss": np.array([0.1, 0.2, 0.3]),
+        "srcnode": np.array([u for u, _, _ in merged]),
+        "dstnode": np.array([v for _, v, _ in merged]),
+        "time": np.array([d["time"] for *_, d in merged]),
+        "edge_type": np.array([rel2id[d["label"]] for *_, d in merged]),
+    }
+    for split in ("val", "test"):
+        (tmp_path / split).mkdir()
+        write_losses(str(tmp_path / split), "2018-04-10 00:00:00~2018-04-10 01:00:00", columns)
+    *_, y_true, _, edges, _, _ = edge_evaluation.get_edge_predictions(
+        str(tmp_path / "val"), str(tmp_path / "test"), cfg
+    )
+    assert y_true.tolist() == [0, 1, 0]
+    assert edges[1] == ("1", "2", 11, "EVENT_WRITE")
 
 
 class TestMergeEdges:

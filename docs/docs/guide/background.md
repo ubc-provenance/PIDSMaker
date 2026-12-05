@@ -23,7 +23,7 @@ Attacks leave traces at two levels. **Inside each host**, the operating system c
 | **Edge features** | Event type | Event type and attributes: logon type, ports, protocol, size... |
 | **Detectors** | Provenance-based IDSs (PIDSs): Velox, Orthrus, Kairos... | Network IDSs (NIDSs): Euler, Argus, LARES... |
 | **Typical attacks** | Exploitation, implants, privilege escalation, exfiltration on a host | Lateral movement across the hosts of a network |
-| **Ground truth** | Attack nodes, in ground-truth files | Malicious events, labelled in the database |
+| **Ground truth** | Attack nodes, in ground-truth files | Malicious events, labelled in the dataset |
 | **Datasets** | DARPA TC, OpTC, ATLASv2, CARBANAKv2 | LANL, OpTC network flows |
 
 </div>

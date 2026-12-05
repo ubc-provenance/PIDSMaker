@@ -1,0 +1,21 @@
+# A small benchmark to start from: copy this file, then edit the systems, datasets, args and
+# search (all the keys are described in docs/docs/guide/run-benchmark.md).
+#
+#   pidsmaker benchmark run example --out bench_example/
+#   pidsmaker benchmark leaderboard bench_example/
+name: example
+description: Velox and MAGIC on CADETS_E3, with a small search (a quick start).
+
+datasets: [CADETS_E3]
+
+search:
+  training.lr: [1, 0.1, 10]           # x the default lr of each system
+follow:
+  training.node_out_dim: training.node_hid_dim
+metric: adp_score                     # selects the best config of each search
+tiebreak: discrimination
+run_n_times: 1                        # > 1: each config runs N times, ranked by the mean
+
+systems:
+  velox: {}
+  magic: {}

@@ -122,7 +122,7 @@ class SpiderEmbeddingGenerator:
             )
             model = ProvenanceBERT(bert_config)
 
-        state_dict = torch.load(model_path, map_location=self.device)
+        state_dict = torch.load(model_path, map_location=self.device, weights_only=False)
         model.load_state_dict(state_dict)
         model.to(self.device)
 

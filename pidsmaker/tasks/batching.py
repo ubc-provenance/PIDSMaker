@@ -19,8 +19,8 @@ def get_preprocessed_graphs(cfg):
     out_file = os.path.join(out_dir, "torch_graphs.pkl")
     node_ids_file = os.path.join(out_dir, "original_node_ids.pkl")
     # Original IDs of the compacted node IDs (`batching.compact_node_ids`)
-    set_original_node_ids(torch.load(node_ids_file) if os.path.exists(node_ids_file) else None)
-    return torch.load(out_file)
+    set_original_node_ids(torch.load(node_ids_file, weights_only=False) if os.path.exists(node_ids_file) else None)
+    return torch.load(out_file, weights_only=False)
 
 def get_data(cfg):
     device = get_device(cfg)

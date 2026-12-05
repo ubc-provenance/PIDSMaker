@@ -14,6 +14,7 @@ Training nodes are the (time window, node) pairs of the training graphs.
 """
 
 import copy
+import os
 from time import perf_counter as timer
 
 import torch
@@ -153,7 +154,17 @@ def main(cfg):
     graphs = [g for dataset in train_data for g in dataset]
 
     start = timer()
-    submodels = train_submodels(model, optimizer, graphs, cfg, device)
+    if cfg._from_weights:  # the submodels saved with --save_weights, instead of training
+        path = os.path.join(cfg._from_weights_path, "submodels.pkl")
+        submodels = torch.load(path, weights_only=False)
+        log(f"Loaded {len(submodels)} submodels from {path}")
+    else:
+        submodels = train_submodels(model, optimizer, graphs, cfg, device)
+    if cfg._save_for_viz or getattr(cfg, "_save_weights", False):
+        # One epoch: the weights of all the submodels of the ensemble
+        model_dir = os.path.join(cfg.training._trained_models_dir, "model_epoch_0")
+        os.makedirs(model_dir, exist_ok=True)
+        torch.save(submodels, os.path.join(model_dir, "submodels.pkl"))
     gpu_mem = torch.cuda.max_memory_allocated(device=device) / (1024**3) if use_cuda else 0.0
     log(
         f"Training finished in {timer() - start:.1f}s - GPU memory: {gpu_mem:.2f} GB | "

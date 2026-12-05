@@ -54,7 +54,7 @@ def cal_idf_kairos(graph_files):
     """
     node_set = defaultdict(set)
     for f_path in log_tqdm(graph_files, desc="Calculating IDF"):
-        g = torch.load(f_path)
+        g = torch.load(f_path, weights_only=False)
 
         f_path = f_path.split("/")[-1]
         for u, v, k in g.edges:
@@ -366,7 +366,7 @@ def predict_queues(cfg):
     for model_epoch_dir in listdir_sorted(test_losses_dir):
         print(flush=True)
         log(console.style(epoch_name(model_epoch_dir), "bold"))
-        saved = torch.load(os.path.join(queues_dir, f"{model_epoch_dir}_queues.pkl"))
+        saved = torch.load(os.path.join(queues_dir, f"{model_epoch_dir}_queues.pkl"), weights_only=False)
         queues, tw_names, evaluated_tws = (
             saved["queues"],
             saved["tw_names"],

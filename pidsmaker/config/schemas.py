@@ -871,7 +871,7 @@ HOST_NODE_TYPE = NodeTypeSchema(
 # between computers (auth.txt) and network flows between them (flows.txt), labelled by the red
 # team events (redteam.txt). Authentications have the type (`operation`) of their orientation
 # (LogOn, LogOff, ...), flows the type FLOW; attributes of the other kind of events are null.
-# See `dataset_preprocessing/lanl/create_database_lanl.py`.
+# See `dataset_preprocessing/lanl/build_dataset_lanl.py`.
 LANL_AUTH_ORIENTATIONS = ("LogOn", "LogOff", "TGS", "TGT", "AuthMap", "ScreenLock", "ScreenUnlock")
 LANL_LOGON_TYPES = (
     "Network",
@@ -932,7 +932,7 @@ SCHEMAS["lanl_auth"] = DatasetSchema(
 # DARPA OpTC network flows of all hosts (FLOW START and FLOW MESSAGE events of eCAR), in the version
 # preprocessed by LARES (Bilot et al., ACSAC 2026), whose hosts are integer ids. Ports are grouped as
 # in LARES: common service ports are kept, other ports are grouped by range.
-# See `dataset_preprocessing/optc/create_database_optc_net.py`.
+# See `dataset_preprocessing/optc/build_dataset_optc_net.py`.
 rel2id_optc_flows = {}
 for _i, _event_type in enumerate(("FLOW_START", "FLOW_MESSAGE", "OTHER")):
     rel2id_optc_flows[_i + 1] = _event_type

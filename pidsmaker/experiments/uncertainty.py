@@ -72,8 +72,12 @@ def prepare_for_deep_ensemble(cfg, iteration):
         cfg = copy.deepcopy(cfg)
         # Seeds may be unset (None) in some configs (e.g. featurization.seed in kairos.yml),
         # in which case we start from 0.
+        # Every task from `restart_from` on gets a new seed: restarting from the featurization also
+        # changes the seed of the training (otherwise, systems whose features do not depend on the
+        # seed, e.g. one-hot types, would train the same model at every run).
         if restart_from == "featurization":
             cfg.featurization.seed = (cfg.featurization.seed or 0) + iteration
+            cfg.training.seed = (cfg.training.seed or 0) + iteration
         elif restart_from == "training":
             cfg.training.seed = (cfg.training.seed or 0) + iteration
         else:

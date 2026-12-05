@@ -1,5 +1,11 @@
 import torch.nn as nn
+import torch_geometric
 from torch_geometric.nn import HGTConv
+
+# HGTConv's linear layers otherwise use pyg_lib's `segment_matmul` when pyg_lib is installed,
+# whose kernels fail with old NVIDIA drivers (pyg_lib 0.9): one matmul per node type instead,
+# with the same results whether pyg_lib is installed or not
+torch_geometric.backend.use_segment_matmul = False
 
 from pidsmaker.hetero import hetero_to_homo_features
 

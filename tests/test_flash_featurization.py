@@ -30,7 +30,7 @@ pytestmark = pytest.mark.no_database
 def original_get_node2corpus(sorted_paths, indexid2msg, tokenizer, fitted):
     data_of_graphs = []
     for file_path in sorted_paths:
-        graph = torch.load(file_path)
+        graph = torch.load(file_path, weights_only=False)
         sorted_edges = sorted(
             [
                 (u, v, attr["label"], int(attr["time"]))

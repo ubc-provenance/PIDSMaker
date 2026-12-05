@@ -15,34 +15,50 @@ edit_uri = "edit/main/docs/docs/"
 copyright = "Copyright &copy; 2025&ndash;2026 UBC Provenance team &middot; MIT License"
 
 extra_css = ["stylesheets/extra.css"]
-extra_javascript = ["javascripts/benchmark.js"]
+extra_javascript = ["javascripts/benchmark.js", "javascripts/leaderboard.js", "javascripts/scroll-hints.js"]
 
 nav = [
   { "Home" = "index.md" },
-  { "Getting started" = [
-    { "Installation" = "getting-started/installation.md" },
-    { "Quickstart" = "getting-started/quickstart.md" },
-    { "Building datasets from scratch" = "getting-started/from-scratch.md" },
-  ] },
   { "User guide" = [
-    { "Background" = "guide/background.md" },
-    { "Pipeline" = "guide/pipeline.md" },
-    { "Systems" = "guide/systems.md" },
-    { "Benchmark" = "guide/benchmark.md" },
-    { "Datasets" = "guide/datasets.md" },
-    { "Evaluation & labeling" = "guide/evaluation.md" },
-    { "Tutorial: a new system" = "guide/tutorial.md" },
+    { "Get started" = [
+      { "Installation" = "getting-started/installation.md" },
+      { "Quickstart" = "getting-started/quickstart.md" },
+    ] },
+    { "Concepts" = [
+      { "Background" = "guide/background.md" },
+      { "Pipeline" = "guide/pipeline.md" },
+      { "Evaluation & labeling" = "guide/evaluation.md" },
+    ] },
+    { "Systems & datasets" = [
+      { "Systems" = "guide/systems.md" },
+      { "Datasets" = "guide/datasets.md" },
+    ] },
+    { "Build your own" = [
+      { "Tutorial: a new system" = "guide/tutorial.md" },
+      { "Building datasets from scratch" = "getting-started/from-scratch.md" },
+    ] },
+  ] },
+  { "Leaderboard" = [
+    { "Leaderboard" = "guide/leaderboard.md" },
+    { "Resource usage" = "guide/benchmark.md" },
+    { "Build a leaderboard" = "guide/run-benchmark.md" },
   ] },
   { "Features" = [
-    { "Hyperparameter tuning" = "features/tuning.md" },
-    { "Instability" = "features/instability.md" },
-    { "Batching & sampling" = "features/batching.md" },
-    { "Pretrained encoders" = "features/pretrained_encoders.md" },
-    { "Supervised fine-tuning" = "features/supervised.md" },
-    { "Multi-dataset training" = "features/multi-dataset.md" },
-    { "Adversarial attacks" = "features/attacks.md" },
-    { "Triage" = "features/triage.md" },
-    { "Embedding visualizer" = "features/visualization.md" },
+    { "Experiments" = [
+      { "Hyperparameter tuning" = "features/tuning.md" },
+      { "Instability" = "features/instability.md" },
+      { "Adversarial attacks" = "features/attacks.md" },
+    ] },
+    { "Training & features" = [
+      { "Batching & sampling" = "features/batching.md" },
+      { "Pretrained encoders" = "features/pretrained_encoders.md" },
+      { "Supervised fine-tuning" = "features/supervised.md" },
+      { "Multi-dataset training" = "features/multi-dataset.md" },
+    ] },
+    { "Analysis" = [
+      { "Triage" = "features/triage.md" },
+      { "Embedding visualizer" = "features/visualization.md" },
+    ] },
   ] },
   { "Reference" = [
     { "Command line" = "reference/cli.md" },
@@ -61,6 +77,8 @@ nav = [
 ]
 
 [project.theme]
+# Template overrides: a 404 page with ways back into the docs
+custom_dir = "overrides"
 logo = "assets/pidsmaker_new.png"
 favicon = "assets/pidsmaker.ico"
 language = "en"

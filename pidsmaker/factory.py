@@ -583,7 +583,7 @@ def _load_attack_features(cfg, edge_scores_path, top_n, all_data):
     import pandas as pd
     from pidsmaker.utils.utils import log
 
-    edge_scores = torch.load(edge_scores_path, map_location="cpu")
+    edge_scores = torch.load(edge_scores_path, map_location="cpu", weights_only=False)
     top_attacks = edge_scores.nlargest(top_n, "loss")[["srcnode", "dstnode", "time"]]
     attack_keys = set(
         zip(top_attacks["srcnode"].tolist(),
@@ -764,7 +764,7 @@ def _load_attack_features_from_synthetic(cfg, attack_edges_path):
             f"predict_edge_supervised (synthetic mode): embeddings file not found: {synth_emb_path}\n"
             "Re-run feat_inference so that synthetic attack node embeddings are computed first."
         )
-    synth_embs = torch.load(synth_emb_path, map_location="cpu")  # {(ntype, label): np.ndarray}
+    synth_embs = torch.load(synth_emb_path, map_location="cpu", weights_only=False)  # {(ntype, label): np.ndarray}
 
     ntype2oh = gen_relation_onehot(get_node_map(cfg))    # {type_str -> 1-D LongTensor}
     etype2oh = gen_relation_onehot(get_rel2id(cfg))   # {event_str -> 1-D LongTensor}

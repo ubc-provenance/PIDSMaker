@@ -20,8 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest and newest versions supported by torch 2.1
-        python-version: ["3.9", "3.11"]
+        # The oldest and newest supported versions
+        python-version: ["3.11", "3.13"]
     env:
       # One thread per pytest-xdist worker
       OMP_NUM_THREADS: 1
@@ -39,11 +39,11 @@ jobs:
       # without the PyG extensions.
       - name: Install PIDSMaker (CPU)
         run: |
-          pip install torch==2.1.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
           pip install ".[test]" pytest-github-actions-annotate-failures
           pip check
           # Downloaded at import time otherwise, by each worker at the same time
-          python -m nltk.downloader -q punkt
+          python -m nltk.downloader -q punkt_tab
           # From outside the repository, the installed package is imported
           cd /tmp && pidsmaker --help && python -c "import pidsmaker.config.pipeline as p; assert 'site-packages' in str(p.ROOT_PROJECT_PATH), p.ROOT_PROJECT_PATH"
 

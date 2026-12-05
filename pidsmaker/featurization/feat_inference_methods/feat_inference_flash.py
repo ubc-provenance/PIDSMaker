@@ -1,11 +1,17 @@
 import math
+import multiprocessing
 import os
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import torch
 from gensim.models import Word2Vec
 
 from pidsmaker.featurization.featurization_methods.featurization_flash import get_node2corpus
+from pidsmaker.preprocessing.build_graph_methods.build_default_graphs import (
+    _can_fork,
+    get_num_workers,
+)
 from pidsmaker.utils.utils import log_tqdm
 
 
@@ -60,10 +66,33 @@ def main(cfg):
     w2v_vector_size = cfg.featurization.emb_dim
 
     node2corpus = get_node2corpus(cfg, splits=["train", "val", "test"])
-    indexid2vec = {}
     # The encoder is a constant (max_len, d) table: build it once rather than once per node
     encoder = PositionalEncoder(w2v_vector_size)
-    for indexid, corpus in log_tqdm(node2corpus.items(), desc="Embeding all nodes in the dataset"):
-        indexid2vec[indexid] = infer(corpus, w2vmodel, encoder)
-
+    # Each node is embedded from its own corpus only: by --num_workers forked processes sharing
+    # the model and the corpora, with the same vectors as in one process
+    keys = list(node2corpus)
+    _STATE.update(w2vmodel=w2vmodel, encoder=encoder, node2corpus=node2corpus)
+    chunks = [keys[i:i + 5000] for i in range(0, len(keys), 5000)]
+    workers = min(get_num_workers(cfg), len(chunks)) if _can_fork() else 1
+    indexid2vec = {}
+    if workers > 1:
+        fork = multiprocessing.get_context("fork")
+        with ProcessPoolExecutor(max_workers=workers, mp_context=fork) as pool:
+            results = pool.map(_embed_chunk, chunks)
+            for chunk in log_tqdm(results, desc="Embeding all nodes in the dataset", total=len(chunks)):
+                indexid2vec.update(chunk)
+    else:
+        for chunk in log_tqdm(chunks, desc="Embeding all nodes in the dataset"):
+            indexid2vec.update(_embed_chunk(chunk))
+    _STATE.clear()
     return indexid2vec
+
+
+# Set in the parent process before forking the workers, to share them without copies
+_STATE = {}
+
+
+def _embed_chunk(keys):
+    """Worker: the embeddings of a chunk of nodes."""
+    w2vmodel, encoder, node2corpus = _STATE["w2vmodel"], _STATE["encoder"], _STATE["node2corpus"]
+    return [(k, infer(node2corpus[k], w2vmodel, encoder)) for k in keys]

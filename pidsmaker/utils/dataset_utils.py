@@ -272,13 +272,13 @@ def _graph_node_ids(cfg):
     path = os.path.join(cfg.construction._dicts_dir, "split2nodes.pkl")
     if not os.path.exists(path):
         return None
-    split2nodes = torch.load(path)
+    split2nodes = torch.load(path, weights_only=False)
     return {int(n) for nodes in split2nodes.values() for n in nodes}
 
 
 def _compute_node_to_path_and_type(cfg, out_path, out_file):
     if os.path.exists(out_file):
-        return torch.load(out_file)
+        return torch.load(out_file, weights_only=False)
 
     os.makedirs(out_path, exist_ok=True)
     graph_nodes = _graph_node_ids(cfg)

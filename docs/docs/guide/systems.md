@@ -10,25 +10,25 @@ PIDSMaker reimplements state-of-the-art intrusion detection systems as YAML conf
 
 ## Supported systems
 
-| System | Data | Config | Venue | Paper |
-|---|---|---|---|---|
-| **Velox** | <span class="pm-family pm-family--prov">Provenance</span> | `velox` | <span class="pm-chip">USENIX Security 2025</span> | [:lucide-file-text: Paper](https://tfjmp.org/publications/2025-usenixsec-2.pdf) |
-| **Orthrus** | <span class="pm-family pm-family--prov">Provenance</span> | `orthrus` | <span class="pm-chip">USENIX Security 2025</span> | [:lucide-file-text: Paper](https://www.usenix.org/system/files/conference/usenixsecurity25/sec25cycle1-prepub-103-jiang-baoxiang.pdf) |
-| **OCR-APT** | <span class="pm-family pm-family--prov">Provenance</span> | `ocrapt` | <span class="pm-chip">ACM CCS 2025</span> | [:lucide-file-text: Paper](https://arxiv.org/pdf/2510.15188) |
-| **R-Caid** | <span class="pm-family pm-family--prov">Provenance</span> | `rcaid` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://gangw.web.illinois.edu/rcaid-sp24.pdf) |
-| **Flash** | <span class="pm-family pm-family--prov">Provenance</span> | `flash` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://dartlab.org/assets/pdf/flash.pdf) |
-| **Kairos** | <span class="pm-family pm-family--prov">Provenance</span> | `kairos` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://arxiv.org/pdf/2308.05034) |
-| **MAGIC** | <span class="pm-family pm-family--prov">Provenance</span> | `magic` | <span class="pm-chip">USENIX Security 2024</span> | [:lucide-file-text: Paper](https://www.usenix.org/system/files/usenixsecurity24-jia-zian.pdf) |
-| **NodLink** | <span class="pm-family pm-family--prov">Provenance</span> | `nodlink` | <span class="pm-chip">NDSS 2024</span> | [:lucide-file-text: Paper](https://arxiv.org/pdf/2311.02331) |
-| **ProGrapher** | <span class="pm-family pm-family--prov">Provenance</span> | `prographer` | <span class="pm-chip">USENIX Security 2023</span> | [:lucide-file-text: Paper](https://www.usenix.org/system/files/usenixsecurity23-yang-fan.pdf) |
-| **ThreaTrace** | <span class="pm-family pm-family--prov">Provenance</span> | `threatrace` | <span class="pm-chip">IEEE TIFS 2022</span> | [:lucide-file-text: Paper](https://arxiv.org/pdf/2111.04333) |
-| **ShadeWatcher** | <span class="pm-family pm-family--prov">Provenance</span> | `shadewatcher` | <span class="pm-chip">IEEE S&P 2022</span> | [:lucide-file-text: Paper](https://jun-zeng.github.io/file/shadewatcher_paper.pdf) |
-| **LARES** | <span class="pm-family pm-family--net">Network</span> | `lares` | <span class="pm-chip">ACSAC 2026</span> | [:lucide-file-text: Paper](https://ora.ox.ac.uk/objects/uuid:07b7d2a5-91f8-4c37-a90c-4ca615b428a7/files/ss7526g13z) |
-| **Argus** | <span class="pm-family pm-family--net">Network</span> | `argus` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://doi.org/10.1109/SP54263.2024.00012) |
-| **Jbeil** | <span class="pm-family pm-family--net">Network</span> | `jbeil` | <span class="pm-chip">IEEE S&P 2024</span> | [:lucide-file-text: Paper](https://doi.org/10.1109/SP54263.2024.00009) |
-| **Euler** | <span class="pm-family pm-family--net">Network</span> | `euler` | <span class="pm-chip">NDSS 2022</span> | [:lucide-file-text: Paper](https://doi.org/10.14722/ndss.2022.24107) |
-| **E-GraphSAGE** | <span class="pm-family pm-family--net">Network</span> | `egraphsage` | <span class="pm-chip">IEEE/IFIP NOMS 2022</span> | [:lucide-file-text: Paper](https://arxiv.org/abs/2103.16329) |
-| **Anomal-E** | <span class="pm-family pm-family--net">Network</span> | `anomal_e` | <span class="pm-chip">Knowledge-Based Systems 2022</span> | [:lucide-file-text: Paper](https://arxiv.org/abs/2207.06819) |
+| System | Data | Config | Paper |
+|---|---|---|---|
+| **Velox** | <span class="pm-family pm-family--prov">Provenance</span> | `velox` | [USENIX Security 2025](https://tfjmp.org/publications/2025-usenixsec-2.pdf){ .pm-chip .pm-chip--link title="Paper of Velox" } |
+| **Orthrus** | <span class="pm-family pm-family--prov">Provenance</span> | `orthrus` | [USENIX Security 2025](https://www.usenix.org/system/files/conference/usenixsecurity25/sec25cycle1-prepub-103-jiang-baoxiang.pdf){ .pm-chip .pm-chip--link title="Paper of Orthrus" } |
+| **OCR-APT** | <span class="pm-family pm-family--prov">Provenance</span> | `ocrapt` | [ACM CCS 2025](https://arxiv.org/pdf/2510.15188){ .pm-chip .pm-chip--link title="Paper of OCR-APT" } |
+| **R-Caid** | <span class="pm-family pm-family--prov">Provenance</span> | `rcaid` | [IEEE S&P 2024](https://gangw.web.illinois.edu/rcaid-sp24.pdf){ .pm-chip .pm-chip--link title="Paper of R-Caid" } |
+| **Flash** | <span class="pm-family pm-family--prov">Provenance</span> | `flash` | [IEEE S&P 2024](https://dartlab.org/assets/pdf/flash.pdf){ .pm-chip .pm-chip--link title="Paper of Flash" } |
+| **Kairos** | <span class="pm-family pm-family--prov">Provenance</span> | `kairos` | [IEEE S&P 2024](https://arxiv.org/pdf/2308.05034){ .pm-chip .pm-chip--link title="Paper of Kairos" } |
+| **MAGIC** | <span class="pm-family pm-family--prov">Provenance</span> | `magic` | [USENIX Security 2024](https://www.usenix.org/system/files/usenixsecurity24-jia-zian.pdf){ .pm-chip .pm-chip--link title="Paper of MAGIC" } |
+| **NodLink** | <span class="pm-family pm-family--prov">Provenance</span> | `nodlink` | [NDSS 2024](https://arxiv.org/pdf/2311.02331){ .pm-chip .pm-chip--link title="Paper of NodLink" } |
+| **ProGrapher** | <span class="pm-family pm-family--prov">Provenance</span> | `prographer` | [USENIX Security 2023](https://www.usenix.org/system/files/usenixsecurity23-yang-fan.pdf){ .pm-chip .pm-chip--link title="Paper of ProGrapher" } |
+| **ThreaTrace** | <span class="pm-family pm-family--prov">Provenance</span> | `threatrace` | [IEEE TIFS 2022](https://arxiv.org/pdf/2111.04333){ .pm-chip .pm-chip--link title="Paper of ThreaTrace" } |
+| **ShadeWatcher** | <span class="pm-family pm-family--prov">Provenance</span> | `shadewatcher` | [IEEE S&P 2022](https://jun-zeng.github.io/file/shadewatcher_paper.pdf){ .pm-chip .pm-chip--link title="Paper of ShadeWatcher" } |
+| **LARES** | <span class="pm-family pm-family--net">Network</span> | `lares` | [ACSAC 2026](https://ora.ox.ac.uk/objects/uuid:07b7d2a5-91f8-4c37-a90c-4ca615b428a7/files/ss7526g13z){ .pm-chip .pm-chip--link title="Paper of LARES" } |
+| **Argus** | <span class="pm-family pm-family--net">Network</span> | `argus` | [IEEE S&P 2024](https://doi.org/10.1109/SP54263.2024.00012){ .pm-chip .pm-chip--link title="Paper of Argus" } |
+| **Jbeil** | <span class="pm-family pm-family--net">Network</span> | `jbeil` | [IEEE S&P 2024](https://doi.org/10.1109/SP54263.2024.00009){ .pm-chip .pm-chip--link title="Paper of Jbeil" } |
+| **Euler** | <span class="pm-family pm-family--net">Network</span> | `euler` | [NDSS 2022](https://doi.org/10.14722/ndss.2022.24107){ .pm-chip .pm-chip--link title="Paper of Euler" } |
+| **E-GraphSAGE** | <span class="pm-family pm-family--net">Network</span> | `egraphsage` | [IEEE/IFIP NOMS 2022](https://arxiv.org/abs/2103.16329){ .pm-chip .pm-chip--link title="Paper of E-GraphSAGE" } |
+| **Anomal-E** | <span class="pm-family pm-family--net">Network</span> | `anomal_e` | [Knowledge-Based Systems 2022](https://arxiv.org/abs/2207.06819){ .pm-chip .pm-chip--link title="Paper of Anomal-E" } |
 
 Run any of them with its config name and a dataset:
 
@@ -49,7 +49,7 @@ Run any of them with its config name and a dataset:
 
 </div>
 
-All systems are self-supervised and trained on benign data only. PIDSs flag the entities (processes, files, netflows) whose activity deviates from what they learned; NIDSs flag the authentications or flows that their model finds unlikely. E-GraphSAGE, originally a supervised edge classifier, is trained here with self-supervised link prediction like the other NIDSs. The header of each config describes the system and its differences with the original implementation.
+All systems are self-supervised and trained on benign data only. PIDSs flag the entities (processes, files, netflows) whose activity deviates from what they learned; NIDSs flag the authentications or flows that their model finds unlikely. E-GraphSAGE, originally a supervised edge classifier, is trained here with self-supervised link prediction like the other NIDSs. The header of each config (e.g. `config/kairos.yml`) describes the system and its differences with the original implementation.
 
 ## Components at a glance
 
@@ -71,7 +71,7 @@ How each system is configured at the main stages of the [pipeline](pipeline.md):
 | Euler | `only_type` | `gcn`, `node_id_embedding`, `snapshot_gru` | `predict_edge_contrastive` (uniform negatives) | `edge_evaluation` | `max_val_loss` |
 | Argus | `only_type` | `argus`, `node_id_embedding`, `snapshot_gru` | `predict_edge_contrastive` (`ap` loss) | `edge_evaluation` | `max_val_loss` |
 | Jbeil | `only_type` | `graph_attention`, `tgn` | `predict_edge_contrastive` (`tgn` negatives) | `edge_evaluation` | `max_val_loss` |
-| LARES | `only_type` | `lares` | `autoencode_edge_embeddings` | `host_two_stage_evaluation` | k-means on the top host scores |
+| LARES | `only_type` | `lares` | `autoencode_edge_embeddings` | `edge_evaluation` | `max_val_loss` |
 | E-GraphSAGE | `only_ones` | `egraphsage` | `predict_edge_contrastive` (uniform negatives) | `edge_evaluation` | `max_val_loss` |
 | Anomal-E | `only_ones` | `egraphsage` | `deep_graph_infomax` (PCA scores) | `edge_evaluation` | `max_val_loss` |
 
@@ -79,12 +79,13 @@ The two families mostly differ at both ends of the pipeline. Most PIDSs embed th
 
 Other stages:
 
-- **Transformation.** R-Caid builds its pseudo-graph (`rcaid_pseudo_graph`: the provenance graph plus an edge from each file or socket root to each of its descendants, at most 16 roots per node) and NodLink makes graphs undirected (`undirected`). Euler, Argus, LARES, E-GraphSAGE and Anomal-E merge the repeated edges of each time window (`merge_edges`); Argus and LARES aggregate the attributes of the merged events (`merge_edges.aggregate_attributes`). ShadeWatcher merges them per edge type (`merge_edges.per_edge_type`), so that each (entity, event type, entity) triple of its knowledge graph is unique.
-- **Edge features.** Velox, Orthrus and OCR-APT use the edge type; Kairos and Jbeil the TGN messages (`msg,time_encoding`), which hold the types of the past edges in Kairos (`predict_edge_type.edge_type_in_msg`); Argus, LARES, E-GraphSAGE and Anomal-E the event attributes (`edge_attrs`).
-- **Epoch selection.** PIDSs report the epoch with the best ADP (`best_adp`, the default). Euler, Jbeil and E-GraphSAGE select it without labels on validation link prediction (`best_val_score`), Argus and Anomal-E keep the last epoch (`last_epoch`), and LARES selects the best MCC, as its code. See [Choosing the reported epoch](evaluation.md#choosing-the-reported-epoch).
+- **Transformation.** R-Caid builds its pseudo-graph (`rcaid_pseudo_graph`: an edge from each file or socket root to each of its descendants, at most 16 roots per node) and NodLink makes graphs undirected (`undirected`). Euler, Argus, LARES, E-GraphSAGE and Anomal-E merge the repeated edges of each time window (`merge_edges`); Argus and LARES also aggregate the attributes of the merged events (`merge_edges.aggregate_attributes`). ShadeWatcher merges them per edge type (`merge_edges.per_edge_type`).
+- **Edge features.** Velox, Orthrus and OCR-APT use the edge type; Kairos and Jbeil the TGN messages (`msg,time_encoding`); Argus, LARES, E-GraphSAGE and Anomal-E the event attributes (`edge_attrs`).
+- **Epoch selection.** Most PIDSs and LARES report the epoch with the best ADP (`best_adp`, the default). Euler, Jbeil and E-GraphSAGE select it without labels, on validation link prediction (`best_val_score`), ProGrapher on the prediction error of the validation windows (`best_val_score`), and Argus and Anomal-E keep the last epoch (`last_epoch`). See [Choosing the reported epoch](evaluation.md#choosing-the-reported-epoch).
+- **LARES** is evaluated per edge, to be ranked with the other systems. Its paper evaluates hosts in two stages and selects the best MCC: `--evaluation.used_method=host_two_stage_evaluation --evaluation.best_model_selection=best_mcc` (see [Host-centered evaluation](evaluation.md#host-centered-evaluation-lares)).
 - **Triage.** OCR-APT extracts anomalous subgraphs from its detections (`triage.used_method: ocrapt_subgraph`).
-- **Knowledge graph.** ShadeWatcher sees each edge both as an interaction between two entities, scored by the inner product of their embeddings, and as a triple of a knowledge graph whose relation is the edge type. Its encoder adds the loss of TransR on these triples to the BPR loss of the interactions (`predict_edge_contrastive` with `loss: bpr`). Entities are embedded from their features (`word2vec` and type) rather than one embedding per entity, as test entities are mostly unseen during training: add `node_id_embedding` to the encoders to also learn the identity of each entity.
-- **Snapshot-level detection (ProGrapher).** ProGrapher embeds each time window as a whole with graph2vec (Weisfeiler-Lehman rooted subgraphs of node and edge types, embedded with doc2vec), and a TextRCNN predicts the embedding of each window from the previous ones (`textrcnn.sequence_length`): windows far from their prediction are anomalous. Its node scores rank the entities of each window by its key indicators, the rooted subgraphs that explain the deviation the most, so it is evaluated per window as in the paper (`tw_evaluation`, the default), or per node to compare its key indicators with the other PIDSs (`--evaluation.used_method=node_evaluation`, optionally with `--training.decoder.predict_snapshot_embedding.top_k=4`). Its graph2vec model is trained on the train split only; the paper learns the embeddings of all snapshots, test included (`--featurization.training_split=all`). Its epoch is selected without labels, on the mean prediction error of the validation windows (`best_val_score`).
+- **ShadeWatcher** sees each edge both as an interaction between two entities and as a triple of a knowledge graph whose relation is the edge type, and adds the TransR loss of these triples to the BPR loss of the interactions (see the [`shadewatcher` encoder](../reference/encoders.md)). Entities are embedded from their features rather than one embedding per entity, as test entities are mostly unseen during training: add `node_id_embedding` to the encoders to also learn the identity of each entity.
+- **ProGrapher** detects anomalous time windows: it embeds each window with graph2vec, and a TextRCNN predicts the embedding of each window from the previous ones (see [`textrcnn`](../reference/encoders.md) and [`predict_snapshot_embedding`](../reference/objectives.md)). It is evaluated per window, as in its paper (`tw_evaluation`, the default), or per node from its key indicators, to be compared with the other PIDSs (`--evaluation.used_method=node_evaluation`). Its graph2vec model is trained on the train split only; the paper embeds all snapshots, test included (`--featurization.training_split=all`).
 
 The available methods for each column are listed in the reference: [Featurization](../reference/featurization.md), [Encoders](../reference/encoders.md), [Objectives](../reference/objectives.md) and [Tasks](../reference/tasks.md#stage-6-evaluation).
 
@@ -122,14 +123,14 @@ The combinations of this table are those run by the tests (`tests/test_network_d
 :   The [CyberGFM](https://arxiv.org/abs/2601.05988) baseline: BERT pretrained on random walks, then fine-tuned as a detector with link prediction.
 
 `--tuned` on `OPTC_NET`
-:   The defaults of the network configs are those of LANL. `--tuned` loads the OpTC settings of LARES (30 min windows, α = 5, β = 30) and Argus (6 min snapshots), from `config/tuned_baselines/optc_net/`.
+:   The defaults of the network configs are those of LANL. `--tuned` loads the OpTC settings of LARES (30 min windows, and its paper's two-stage evaluation with α = 5, β = 30 and the best MCC) and Argus (6 min snapshots), from `config/tuned_baselines/optc_net/`.
 
 !!! warning "Data snooping"
     Some original configs rely on test data: for example, `kairos` featurizes nodes using all splits, test included (`featurization.training_split: all`). PIDSMaker keeps the original configs for reproducibility, except `orthrus`, which is non-snooped by default for fair comparisons: its word2vec model is trained on the training split only (`featurization.training_split: train` instead of `all`), and the k-means clustering after thresholding is disabled. The top of `config/orthrus.yml` lists the overrides that reproduce the original paper. See [Bilot et al.](https://www.usenix.org/system/files/usenixsecurity25-bilot.pdf) for a detailed analysis.
 
 ## Results and reproducibility
 
-The default configs contain the original hyperparameters of each system. To find better ones on a dataset, use [hyperparameter tuning](../features/tuning.md).
+The default configs contain the original hyperparameters of each system. The [Leaderboard](leaderboard.md) ranks the systems after tuning them on nine datasets, and `--tuned` loads the hyperparameters it found (see [Hyperparameter tuning](../features/tuning.md#run-a-tuned-system)).
 Systems trained with self-supervision are [unstable](../features/instability.md), PIDSs and NIDSs alike: always evaluate them over several runs.
 
 !!! warning "Comparing NIDSs with published results"

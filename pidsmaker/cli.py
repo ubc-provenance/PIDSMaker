@@ -4,6 +4,8 @@
   environment of reproducible runs (`REPRODUCIBLE_ENV`). With `--background`, the run is
   detached from the terminal (it survives logging out) and its output goes to a log file.
 - `pidsmaker download <dataset> ... | all`: downloads datasets (see pidsmaker/datasets.py)
+- `pidsmaker benchmark run|status|leaderboard|upload ...`: runs a benchmark of systems on datasets
+  and publishes its results (see pidsmaker/benchmark/cli.py)
 """
 
 import os
@@ -15,8 +17,10 @@ USAGE = """usage: pidsmaker <model> <dataset> [args]     run a system on a datas
        pidsmaker <model> <dataset> [args] --background
                                               same, in the background, with a log file
        pidsmaker download <dataset> ...       download datasets (or `all`), --list to list them
+       pidsmaker benchmark <command> ...      run a benchmark, build its leaderboard, publish it
 
-Run `pidsmaker <model> <dataset> --help` or `pidsmaker download --help` for the arguments."""
+Run `pidsmaker <model> <dataset> --help`, `pidsmaker download --help` or
+`pidsmaker benchmark --help` for the arguments."""
 
 # Set for the runs of the pipeline when they are not set already:
 # - a fixed hash seed, so that sets of strings are iterated in the same order in every run.
@@ -74,6 +78,10 @@ def main(argv=None):
         from pidsmaker.datasets import cli
 
         return cli(argv[1:])
+    if argv[0] == "benchmark":
+        from pidsmaker.benchmark.cli import main as benchmark
+
+        return benchmark(argv[1:])
     return run_pipeline(argv)
 
 

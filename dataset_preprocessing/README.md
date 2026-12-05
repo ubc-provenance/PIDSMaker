@@ -18,18 +18,18 @@ The scripts write a Parquet dataset to `<datasets_dir>/<database>/`, where PIDSM
 ```shell
 # DARPA TC E3 (CADETS_E3, THEIA_E3) and E5 (CADETS_E5, THEIA_E5): the files listed in
 # darpa_tc/filelist.py, in --raw_dir (default: /data/)
-python dataset_preprocessing/darpa_tc/create_database_e3.py orthrus CADETS_E3 --raw_dir /data/
-python dataset_preprocessing/darpa_tc/create_database_e5.py orthrus CADETS_E5 --raw_dir /data/
+python dataset_preprocessing/darpa_tc/build_dataset_e3.py orthrus CADETS_E3 --raw_dir /data/
+python dataset_preprocessing/darpa_tc/build_dataset_e5.py orthrus CADETS_E5 --raw_dir /data/
 
 # DARPA OpTC (optc_h051, optc_h201, optc_h501): all the files of --raw_dir (default: /data/)
-python dataset_preprocessing/optc/create_database_optc.py orthrus optc_h051 --raw_dir /data/
+python dataset_preprocessing/optc/build_dataset_optc.py orthrus optc_h051 --raw_dir /data/
 
 # LANL, from the files of LARES (add --with_flows for the network flows), or from the raw files
-python dataset_preprocessing/lanl/create_database_lanl.py LANL --lares_dir /data/lanl_optc_datasets/LANL/preprocessed
-python dataset_preprocessing/lanl/create_database_lanl.py LANL --auth_file /data/auth.txt.gz --redteam_file /data/redteam.txt.gz
+python dataset_preprocessing/lanl/build_dataset_lanl.py LANL --lares_dir /data/lanl_optc_datasets/LANL/preprocessed
+python dataset_preprocessing/lanl/build_dataset_lanl.py LANL --auth_file /data/auth.txt.gz --redteam_file /data/redteam.txt.gz
 
 # Network flows of OpTC, from the files of LARES (read by --num_workers processes)
-python dataset_preprocessing/optc/create_database_optc_net.py OPTC_NET --lares_dir /data/lanl_optc_datasets/OPTC/preprocessed
+python dataset_preprocessing/optc/build_dataset_optc_net.py OPTC_NET --lares_dir /data/lanl_optc_datasets/OPTC/preprocessed
 ```
 
 The datasets have the tables and columns of the published ones (see

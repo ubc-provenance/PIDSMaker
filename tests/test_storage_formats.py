@@ -47,7 +47,7 @@ def _roundtrip(g, tmp_path):
     save_graph(g, path)
     h = load_graph(path)
     assert _signature(g) == _signature(h)
-    assert torch.load(path).__class__ is g.__class__
+    assert torch.load(path, weights_only=False).__class__ is g.__class__
     return path
 
 

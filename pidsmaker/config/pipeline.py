@@ -92,6 +92,8 @@ def get_default_cfg(args):
     # Underscore-prefixed: parallelism does not change results, so it is not hashed
     cfg._num_workers = getattr(args, "num_workers", None)
     cfg._keep_best_epoch_only = getattr(args, "keep_best_epoch_only", False)
+    cfg._metrics_file = getattr(args, "metrics_file", None)
+    cfg._save_weights = getattr(args, "save_weights", False)
     cfg._shared_node_features = not getattr(args, "no_shared_node_features", False)
     cfg._from_weights = args.from_weights
     cfg._from_weights_path = os.path.join(ROOT_PROJECT_PATH, "weights", args.model, args.dataset)
@@ -220,6 +222,19 @@ def get_runtime_required_args(return_unknown_args=False, args=None):
         help="At the end of the pipeline, deletes the loss files, evaluation pickles and weights "
         "of all epochs except the best one (stats and plots are kept). Saves disk space, but "
         "re-running evaluation afterwards only considers the kept epoch.",
+    )
+    parser.add_argument(
+        "--save_weights",
+        action="store_true",
+        help="Saves the model weights of each epoch (trained_models/model_epoch_<n>/), e.g. to "
+        "publish them; with --keep_best_epoch_only, only those of the best epoch are kept.",
+    )
+    parser.add_argument(
+        "--metrics_file",
+        default=None,
+        help="Writes the final metrics of the run to this JSON file: those of the best epoch, or "
+        "with `--experiment=run_n_times` their mean, std, min and max over the runs (e.g. "
+        "adp_score_mean, adp_score_std) and the metrics of each run.",
     )
     parser.add_argument(
         "--save_graph_preprocessing", action="store_true", help="Saves `graph_preprocessing` task on disk (heavy)."
@@ -1703,7 +1718,7 @@ def write_viz_manifest(task_path: str):
             adp = 0.0
             disc_score = 0.0
             try:
-                d = torch.load(stats_path, map_location="cpu")
+                d = torch.load(stats_path, map_location="cpu", weights_only=False)
                 adp = float(d.get("adp_score", 0.0))
                 disc_score = float(d.get("discrimination", 0.0))
             except Exception:

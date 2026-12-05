@@ -15,6 +15,9 @@ import pidsmaker  # noqa: F401
 # isort: split
 import argparse
 import copy
+import json
+import math
+import numbers
 import os
 import shutil
 import time
@@ -195,6 +198,52 @@ def download_dataset_if_needed(cfg):
         ensure_downloaded(cfg)
 
 
+def _json_scalars(metrics):
+    """The numbers, booleans, strings and None of a metrics dict (NaN and inf become None)."""
+    out = {}
+    for k, v in (metrics or {}).items():
+        if hasattr(v, "item") and getattr(v, "ndim", 0) == 0:
+            v = v.item()
+        if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+            v = None
+        if v is None or isinstance(v, (bool, str, numbers.Number)):
+            out[k] = v
+    return out
+
+
+def write_metrics_file(cfg, metrics, **extra):
+    """Writes the final metrics of the run to `--metrics_file`, if set (JSON): the metrics of the
+    best epoch, or with an uncertainty experiment (e.g. `--experiment=run_n_times`) their
+    `<metric>_mean`, `_std`, `_min` and `_max` over the runs, and the metrics of each run (`runs`)."""
+    path = getattr(cfg, "_metrics_file", None)
+    if not path:
+        return
+    data = {**_json_scalars(metrics), **extra}
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(data, f, indent=1)
+
+
+def run_paths(cfg):
+    """Where the outputs of a run are: its weights, the models of its featurization, its
+    evaluation outputs and its resolved config (written here, as at the end of `cli`)."""
+    config = os.path.join(os.path.dirname(cfg.evaluation._task_path.rstrip("/")), "run_config.yml")
+    try:
+        os.makedirs(os.path.dirname(config), exist_ok=True)
+        with open(config, "w") as f:
+            f.write(cfg.dump())
+    except Exception as e:  # noqa: BLE001
+        log(f"Warning: could not save run_config.yml: {e}")
+    return {
+        "trained_models": cfg.training._trained_models_dir,
+        "featurization_models": getattr(cfg.featurization, "_model_dir", None),
+        "evaluation": cfg.evaluation._precision_recall_dir,
+        "config": config,
+        "seeds": {"featurization": getattr(cfg.featurization, "seed", None),
+                  "training": getattr(cfg.training, "seed", None)},
+    }
+
+
 def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
     """Main execution function for PIDSMaker pipeline.
 
@@ -256,6 +305,13 @@ def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
 
         return {"time": time.time() - start, "return": return_value, "ran": ran}
 
+    def iteration_cfg(cfg, method, iteration):
+        """The config a run actually used: with deep_ensemble, `run_task` runs each iteration
+        with its own copy (seeds and task paths), so its outputs are in other folders."""
+        if method == "deep_ensemble":
+            return prepare_for_deep_ensemble(copy.deepcopy(cfg), iteration)[1]
+        return cfg
+
     def run_pipeline(cfg, method=None, iteration=None):
         """Execute complete pipeline: all 8 tasks from construction to triage.
 
@@ -289,7 +345,8 @@ def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
             )
 
         if getattr(cfg, "_keep_best_epoch_only", False):
-            prune_non_best_epochs(cfg, metrics)
+            # The epochs of this run, in its own task folders (with deep_ensemble, its seed)
+            prune_non_best_epochs(iteration_cfg(cfg, method, iteration), metrics)
         return metrics, times
 
     def run_pipeline_with_experiments(cfg):
@@ -308,10 +365,12 @@ def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
             metrics, times = run_pipeline(cfg)
             wandb.log(metrics)
             wandb.log(times)
+            write_metrics_file(cfg, {**metrics, **times}, n_runs=1, paths=[run_paths(cfg)])
 
         elif cfg.experiment.used_method == "uncertainty":
             method_to_metrics = defaultdict(list)
             original_cfg = copy.deepcopy(cfg)
+            paths = []
 
             uncertainty_methods = get_uncertainty_methods_to_run(cfg)
             for method in uncertainty_methods:
@@ -363,6 +422,7 @@ def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
                         )
                         metrics, times = run_pipeline(cfg, method=method, iteration=i)
                         method_to_metrics[method].append({**metrics, **times})
+                        paths.append(run_paths(iteration_cfg(cfg, method, i)))
 
                         # We force restart in some methods so we avoid forced restart for other methods
                         cfg._force_restart = ""
@@ -382,6 +442,11 @@ def main(cfg, project=None, exp=None, sweep_id=None, **kwargs):
             wandb.log(averaged_metrics)
             wandb.log(minimum_metrics)
             wandb.log(maximum_metrics)
+            runs = [_json_scalars(m) for ms in method_to_metrics.values() for m in ms]
+            write_metrics_file(
+                cfg, {**averaged_metrics, **minimum_metrics, **maximum_metrics},
+                n_runs=len(runs), runs=runs, paths=paths,
+            )
 
             push_best_files_to_wandb(method_to_metrics, cfg)
 
@@ -443,8 +508,11 @@ def cli(argv=None):
     )
     tags = args.tags.split(",") if args.tags != "" else [args.model]
 
+    mode = "online" if (args.wandb and args.tuning_mode == "none") else "disabled"
+    if mode == "online" and os.environ.get("WANDB_MODE") == "offline":
+        mode = "offline"  # logged locally, uploaded later with `wandb sync`
     wandb.init(
-        mode=("online" if (args.wandb and args.tuning_mode == "none") else "disabled"),
+        mode=mode,
         project=args.project,
         name=exp_name,
         tags=tags,

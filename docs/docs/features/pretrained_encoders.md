@@ -3,7 +3,7 @@ title: Pretrained encoders
 description: Use SPIDER, language models or self-supervised GNNs pretrained on provenance data as node features in any PIDS, or fine-tune them as detectors.
 ---
 
-# Pretrained Encoders
+# Pretrained encoders
 
 Most PIDSs turn the label of each entity (process command line, file path, IP address and port) into a vector with a model trained on the target dataset only, such as `word2vec` or `doc2vec`.
 PIDSMaker can instead use an encoder **pretrained** on provenance data: [SPIDER](#spider), [CyberGFM](https://arxiv.org/abs/2601.05988), masked language models, self-supervised GNNs, or general-purpose language models such as GPT-2 and Llama.
@@ -27,7 +27,7 @@ They can be used in two ways:
 | `roberta`, `modernbert`, `ropebert`, `logbert` | Variants of BERT: RoBERTa head, ModernBERT, RoPE, and LogBERT's hypersphere loss |
 | `llama` | Decoder-only model trained from scratch with next-token prediction on random walks |
 | `gpt2_pretrained` | GPT-2 (`model_size`: `small`, `medium`, `large` or `xl`), fine-tuned on entity labels |
-| `llama3_pretrained` | Llama 3.2 (`model_size`: `1b` or `3b`), fine-tuned on entity labels. Requires `huggingface-cli login`, since Llama is gated |
+| `llama3_pretrained` | Llama 3.2 (`model_size`: `1b` or `3b`), fine-tuned on entity labels. Requires `hf auth login`, since Llama is gated |
 | `opt_pretrained` | OPT-1.3B, fine-tuned on entity labels |
 | `deepwalk`, `node2vec` | Word2Vec on random walks over entity labels (no transformer) |
 | `graphmae`, `gae`, `dgi` | Self-supervised GNNs: masked feature reconstruction, link prediction and mutual information |
@@ -59,7 +59,7 @@ These configs also enable [`training.stable_optim`](instability.md#reducing-inst
 
 ### Pretraining
 
-Without pretrained weights, the encoder is first pretrained on the benign data of the datasets listed in `featurization.pretrained.pretrain_datasets`: by default `PROVENANCE_BENIGN`, `TRACE_E3`, `TRACE_E5`, `CADETS_E5`, `CLEARSCOPE_E3` and `optc_h201`. Each of them must be installed as a database.
+Without pretrained weights, the encoder is first pretrained on the benign data of the datasets listed in `featurization.pretrained.pretrain_datasets`: by default `PROVENANCE_BENIGN`, `TRACE_E3`, `TRACE_E5`, `CADETS_E5`, `CLEARSCOPE_E3` and `optc_h201` (about 120 GB). Download them ahead with `pidsmaker download`.
 `PROVENANCE_BENIGN` is a Linux audit corpus that contains only benign activity (see [Datasets](../guide/datasets.md#provenance_benign)).
 
 The trained encoder is saved in the `stored_models/` folder of the run's featurization artifacts.

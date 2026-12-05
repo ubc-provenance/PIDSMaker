@@ -632,7 +632,7 @@ def _train_edge_cls(cfg):
     # ── Embeddings ─────────────────────────────────────────────────
     entity_embs_path = os.path.join(ft_dir, "entity_embs_tgn.pt")
     if os.path.exists(entity_embs_path):
-        entity_embs = torch.load(entity_embs_path, map_location="cpu")
+        entity_embs = torch.load(entity_embs_path, map_location="cpu", weights_only=False)
         log(f"Loaded cached entity embeddings: {entity_embs.shape}")
     else:
         log("Pre-computing entity BERT embeddings...")
@@ -834,7 +834,7 @@ def _train_tgn(cfg):
     # ── Entity embeddings ──────────────────────────────────────────
     entity_embs_path = os.path.join(ft_dir, "entity_embs_tgn.pt")
     if os.path.exists(entity_embs_path):
-        entity_embs = torch.load(entity_embs_path, map_location="cpu")
+        entity_embs = torch.load(entity_embs_path, map_location="cpu", weights_only=False)
         log(f"Loaded cached entity embeddings: {entity_embs.shape}")
     else:
         log("Pre-computing entity BERT embeddings...")
@@ -1273,7 +1273,7 @@ def main(cfg):
     train_graph_paths = get_all_graphs_for_dates(base_dir, cfg.dataset.train_dates)
 
     log(f"Loading training graphs...")
-    train_graphs = [torch.load(p) for p in train_graph_paths]
+    train_graphs = [torch.load(p, weights_only=False) for p in train_graph_paths]
     train_samplers = [
         ProvenanceWalkSampler(g, walk_length=finetune_walk_len, num_walks=num_walks, time_weight=time_weight, half_life=half_life)
         for g in train_graphs

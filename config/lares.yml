@@ -11,12 +11,18 @@
 # embeddings combine the embeddings of their endpoints with their own features through a gated
 # skip connection before being reconstructed (`autoencode_edge_embeddings`).
 #
-# The evaluation is LARES' two-stage host-centered evaluation (`host_two_stage_evaluation`):
-# hosts are scored by the maximum loss of their outgoing edges over the test period, the top
+# The evaluation is the edge-level evaluation of the other network systems (`edge_evaluation`):
+# each test edge is scored by its reconstruction error, and the best epoch is the one with the
+# best ADP (`best_adp`), as the provenance systems, so that LARES is ranked with the other systems.
+#
+# To reproduce the paper (e.g. on LANL or OPTC_NET), use LARES' two-stage host-centered
+# evaluation instead (`host_two_stage_evaluation`), with the best epoch selected on the MCC of the
+# test set as the original code:
+#   --evaluation.used_method=host_two_stage_evaluation --evaluation.best_model_selection=best_mcc
+# Hosts are scored by the maximum loss of their outgoing edges over the test period, the top
 # cluster of the α=3 highest scores is selected (K-means), and the β=350 top outgoing edges of
 # each selected host are predicted malicious; positives are the malicious edges of the root
-# source of the attacks (`root_attack_nodes` of the dataset). As the original code, the best
-# epoch is selected on the MCC of the test set (`best_mcc`).
+# source of the attacks (`root_attack_nodes` of the dataset).
 #
 # Differences with the original implementation:
 # - hosts aggregate the messages of their incoming edges (`source_to_target`), whereas the code
@@ -25,9 +31,9 @@
 # - LARES evaluates LANL on its first 14 days only (set
 #   `evaluation.host_two_stage_evaluation.test_end="2015-01-15 06:05:15"` to do the same).
 #
-# On LANL with the 14-day test period, the best epoch reaches MCC 0.56-0.64 on 2 of 3 seeds
-# (paper: 0.65); as in the original, whether the first stage selects the root attacker depends
-# on the seed and the epoch, while edge-level AUC is ~0.99 across seeds.
+# With the two-stage evaluation, on LANL with the 14-day test period, the best epoch reaches MCC
+# 0.56-0.64 on 2 of 3 seeds (paper: 0.65); as in the original, whether the first stage selects
+# the root attacker depends on the seed and the epoch, while edge-level AUC is ~0.99 across seeds.
 
 _include_yml: default
 
@@ -100,8 +106,12 @@ evaluation:
   save_figures: False
   viz_malicious_nodes: False
   ground_truth_version: orthrus
-  best_model_selection: best_mcc
-  used_method: host_two_stage_evaluation
+  best_model_selection: best_adp
+  used_method: edge_evaluation
+  edge_evaluation:
+    malicious_edge_selection: both_nodes
+    threshold_method: max_val_loss
+  # Evaluation of the paper (see the header)
   host_two_stage_evaluation:
     alpha: 3
     beta: 350

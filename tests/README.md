@@ -10,7 +10,7 @@ From the root of the repository, install PIDSMaker with the test dependencies (s
 
 ``` sh
 pip install -e ".[test]"
-python -m nltk.downloader punkt   # once, otherwise each pytest-xdist worker downloads it at import
+python -m nltk.downloader punkt_tab   # once, otherwise each pytest-xdist worker downloads it at import
 ```
 
 ### Run the tests

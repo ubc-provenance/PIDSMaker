@@ -270,7 +270,7 @@ def compute_and_save_split2nodes(cfg, file2nodes=None):
         for path in log_tqdm(files, desc=f"Check nodes in {split} set"):
             nodes = file2nodes.get(os.path.normpath(path))
             if nodes is None:
-                nodes = torch.load(path).nodes()
+                nodes = torch.load(path, weights_only=False).nodes()
             elif id(nodes) in merged:
                 continue
             else:

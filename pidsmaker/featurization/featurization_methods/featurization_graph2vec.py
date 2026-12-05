@@ -27,6 +27,7 @@ from gensim.models.doc2vec_inner import train_document_dbow
 from gensim.models.keyedvectors import pseudorandom_weak_vector
 
 from pidsmaker.featurization.featurization_utils import get_splits_to_train_featurization
+from pidsmaker.preprocessing.build_graph_methods.build_default_graphs import get_num_workers
 from pidsmaker.utils.graph_store import load_graph_columns
 from pidsmaker.utils.utils import get_all_graphs_for_dates, log, log_tqdm
 
@@ -46,7 +47,7 @@ def snapshot_columns(path):
         dst = np.asarray(cols.dst, dtype=np.int64)
         edge_types = [str(e) for e in cols.edge_attrs["label"]]
     else:  # legacy graphs stored as pickled networkx graphs
-        graph = torch.load(path)
+        graph = torch.load(path, weights_only=False)
         nodes = list(graph.nodes)
         node2row = {n: i for i, n in enumerate(nodes)}
         node_ids = np.asarray([int(n) for n in nodes], dtype=np.int64)
@@ -192,7 +193,9 @@ def get_graph2vec_corpus(cfg):
     dates = list(chain.from_iterable(getattr(cfg.dataset, f"{split}_dates") for split in splits))
     paths = get_all_graphs_for_dates(cfg.transformation._graphs_dir, dates)
     depth = cfg.featurization.graph2vec.wl_iterations
-    workers = max(1, cfg.featurization.graph2vec.num_workers)
+    # The RSGs of each snapshot do not depend on the others: extracted by --num_workers processes
+    # (the corpus is in the order of the snapshots whatever their number)
+    workers = max(1, min(get_num_workers(cfg), len(paths)))
 
     interned = {}
     corpus = []

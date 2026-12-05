@@ -129,6 +129,18 @@ class ProcessTagPrediction(nn.Module):
             self._medians = torch.tensor(np.stack(medians), dtype=torch.float)
         return self._medians.to(device)
 
+    def get_extra_state(self):
+        """The cluster medians of `kmeans` detection are part of the state of the model, so that
+        weights saved after a training epoch (`--save_weights`) detect as the trained model when
+        loaded (`--from_weights`): they are computed, as at inference, from that epoch."""
+        if self.detection == "kmeans" and (self._medians is not None or self._train_embs):
+            return {"medians": self._cluster_medians(torch.device("cpu")).cpu()}
+        return {}
+
+    def set_extra_state(self, state):
+        if state and state.get("medians") is not None:
+            self._medians = state["medians"].float()
+
     def _classes(self, batch, num_nodes, device):
         n_id = batch.original_n_id.to(device)
         classes = torch.full((num_nodes,), -1, dtype=torch.long, device=device)
