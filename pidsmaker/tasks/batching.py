@@ -28,7 +28,10 @@ def get_data(cfg):
 
 def main(cfg):
     set_seed(cfg)
-    
+
+    if cfg.featurization.used_method.strip() == "none":
+        return  # no features to batch: rules read the graphs of the construction
+
     if not cfg._save_graph_preprocessing:
         log("Skipping task to save storage.")
         return

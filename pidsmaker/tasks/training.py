@@ -10,6 +10,10 @@ def main(cfg):
     elif method == "threatrace":
         from pidsmaker.detection.training_methods import threatrace_training
         return threatrace_training.main(cfg)
+    elif method == "rules":
+        from pidsmaker.detection.training_methods import rule_detection
+
+        return rule_detection.main(cfg)
     elif method == "pretrained":
         from pidsmaker.pretrained import detect
         return detect.main(cfg)

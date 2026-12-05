@@ -1,0 +1,39 @@
+description: >
+  Attacks spreading between hosts, from techniques of MITRE ATT&CK. The counts are one above the
+  highest count of the benign days (train and val dates) of the dataset.
+
+edges:
+  logon: LogOn
+  flow: FLOW_START
+
+rules:
+  # Authentications (LANL)
+  new_logons:
+    description: A user account logs on from a host to many hosts it never logged on to (T1021, T1078)
+    edges: logon
+    where: {success: Success, src_user_kind: user}
+    new: True
+    count: {by: src, distinct: dst, minutes: 60, at_least: 9}
+  password_spraying:
+    description: Logons from a host fail on many hosts (T1110.003)
+    edges: logon
+    where: {success: Fail}
+    count: {by: src, distinct: dst, minutes: 60, at_least: 26}
+  brute_force:
+    description: Many logons from a host fail on the same host (T1110.001)
+    edges: logon
+    where: {success: Fail}
+    count: {by: "src, dst", minutes: 60, at_least: 384}
+
+  # Network flows (OPTC_NET)
+  new_remote_services:
+    description: A host reaches the remote services of many hosts it never reached (T1021)
+    edges: flow
+    where: {protocol: 6, dst_port: "22, 135, 139, 445, 3389, 5985"}
+    new: True
+    count: {by: src, distinct: dst, minutes: 60, at_least: 2}
+  network_scan:
+    description: A host reaches many hosts it never reached (T1046)
+    edges: flow
+    new: True
+    count: {by: src, distinct: dst, minutes: 60, at_least: 5}

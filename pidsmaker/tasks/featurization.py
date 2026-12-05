@@ -41,7 +41,14 @@ def main(cfg):
         featurization_doc2vec.main(cfg)
     elif method == "graph2vec":
         featurization_graph2vec.main(cfg)
-    elif method in ["hierarchical_hashing", "only_type", "magic", "only_ones", "ocrapt_features"]:
+    elif method in [
+        "hierarchical_hashing",
+        "only_type",
+        "magic",
+        "only_ones",
+        "ocrapt_features",
+        "none",
+    ]:
         # these methods don't need to build or train any model
         # so we do nothing here and generate vectorized graphs directly in feat_inference.py
         pass
