@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pm-dist" viewBox="0 0 640 300" width="640" height="300" role="img" aria-labelledby="pm-dist-title">
+<title id="pm-dist-title">Distribution of the edge anomaly scores: 651,921 benign, 25 malicious edges</title>
+<style>
+.pm-dist text{font-family:var(--md-text-font-family,system-ui,-apple-system,"Segoe UI",sans-serif);font-size:11px;fill:var(--md-default-fg-color--light,#6b6b6b)}
+.pm-dist .pm-dist-strong{fill:var(--md-default-fg-color,#222)}
+.pm-dist .pm-dist-grid{stroke:var(--pm-bench-grid,#e1e0d9);stroke-width:1}
+.pm-dist .pm-dist-axis{stroke:var(--md-default-fg-color--lighter,#9a9a9a);stroke-width:1}
+.pm-dist .pm-dist-benign{fill:var(--pm-bench-range,#c3c2b7);fill-opacity:.55;stroke:var(--md-default-fg-color--light,#6b6b6b);stroke-width:1}
+.pm-dist .pm-dist-thr{stroke:var(--md-default-fg-color,#222);stroke-width:1.5;stroke-dasharray:5 4}
+</style>
+<line class="pm-dist-grid" x1="56" x2="626" y1="238.1" y2="238.1"/>
+<text x="50" y="242.1" text-anchor="end">1</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="204.1" y2="204.1"/>
+<text x="50" y="208.1" text-anchor="end">10</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="170.1" y2="170.1"/>
+<text x="50" y="174.1" text-anchor="end">100</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="136.0" y2="136.0"/>
+<text x="50" y="140.0" text-anchor="end">1k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="102.0" y2="102.0"/>
+<text x="50" y="106.0" text-anchor="end">10k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="68.0" y2="68.0"/>
+<text x="50" y="72.0" text-anchor="end">100k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="34.0" y2="34.0"/>
+<text x="50" y="38.0" text-anchor="end">1M</text>
+<path class="pm-dist-benign" d="M56.0,250.0L56.0,49.3L65.5,49.3L65.5,61.6L75.0,61.6L75.0,81.4L84.5,81.4L84.5,93.7L94.0,93.7L94.0,90.4L103.5,90.4L103.5,97.4L113.0,97.4L113.0,102.4L122.5,102.4L122.5,120.1L132.0,120.1L132.0,124.5L141.5,124.5L141.5,127.9L151.0,127.9L151.0,128.5L160.5,128.5L160.5,131.6L170.0,131.6L170.0,132.2L179.5,132.2L179.5,134.6L189.0,134.6L189.0,134.0L198.5,134.0L198.5,133.9L208.0,133.9L208.0,133.7L217.5,133.7L217.5,135.0L227.0,135.0L227.0,133.7L236.5,133.7L236.5,132.4L246.0,132.4L246.0,132.5L255.5,132.5L255.5,134.2L265.0,134.2L265.0,133.1L274.5,133.1L274.5,138.2L284.0,138.2L284.0,141.2L293.5,141.2L293.5,144.9L303.0,144.9L303.0,147.8L312.5,147.8L312.5,151.4L322.0,151.4L322.0,150.3L331.5,150.3L331.5,149.5L341.0,149.5L341.0,151.3L350.5,151.3L350.5,148.6L360.0,148.6L360.0,147.0L369.5,147.0L369.5,142.5L379.0,142.5L379.0,142.7L388.5,142.7L388.5,141.2L398.0,141.2L398.0,137.6L407.5,137.6L407.5,135.7L417.0,135.7L417.0,134.9L426.5,134.9L426.5,133.4L436.0,133.4L436.0,133.6L445.5,133.6L445.5,136.7L455.0,136.7L455.0,139.8L464.5,139.8L464.5,141.4L474.0,141.4L474.0,143.1L483.5,143.1L483.5,145.7L493.0,145.7L493.0,148.5L502.5,148.5L502.5,153.1L512.0,153.1L512.0,155.1L521.5,155.1L521.5,162.4L531.0,162.4L531.0,167.9L540.5,167.9L540.5,177.4L550.0,177.4L550.0,184.8L559.5,184.8L559.5,193.8L569.0,193.8L569.0,193.8L578.5,193.8L578.5,202.7L588.0,202.7L588.0,214.3L597.5,214.3L597.5,197.1L607.0,197.1L607.0,197.1L616.5,197.1L616.5,217.6L626.0,217.6L626.0,250.0Z"/>
+<path d="M56.0,250.0L56.0,192.4L65.5,192.4L65.5,250.0ZM113.0,250.0L113.0,238.1L122.5,238.1L122.5,238.1L132.0,238.1L132.0,250.0ZM208.0,250.0L208.0,238.1L217.5,238.1L217.5,250.0Z" style="fill:var(--pm-ds-1, #2a78d6);fill-opacity:.35;stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="56.0" x2="56.0" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="56.6" x2="56.6" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="57.1" x2="57.1" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="57.7" x2="57.7" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="58.9" x2="58.9" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="59.4" x2="59.4" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="60.0" x2="60.0" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="61.1" x2="61.1" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="115.8" x2="115.8" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="128.4" x2="128.4" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="208.8" x2="208.8" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line class="pm-dist-axis" x1="56" x2="626" y1="250" y2="250"/>
+<text x="56.0" y="275" text-anchor="middle">0</text>
+<text x="198.5" y="275" text-anchor="middle">0.25</text>
+<text x="341.0" y="275" text-anchor="middle">0.5</text>
+<text x="483.5" y="275" text-anchor="middle">0.75</text>
+<text x="626.0" y="275" text-anchor="middle">1</text>
+<text x="341.0" y="294" text-anchor="middle">Edge anomaly score (normalized)</text>
+<text x="14" y="142.0" text-anchor="middle" transform="rotate(-90 14 142.0)">Edges (log)</text>
+<line class="pm-dist-thr" x1="574.3" x2="574.3" y1="30" y2="250"/>
+<text class="pm-dist-strong" x="570.3" y="42" text-anchor="end">threshold</text>
+<rect class="pm-dist-benign" x="56" y="10" width="12" height="10" rx="2"/>
+<text class="pm-dist-strong" x="73" y="19">Benign</text>
+<rect style="fill:var(--pm-ds-1, #2a78d6);fill-opacity:.35;stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5" x="133" y="10" width="12" height="10" rx="2"/>
+<text class="pm-dist-strong" x="150" y="19">Attack (all)</text>
+</svg>

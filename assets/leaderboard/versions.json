@@ -1,0 +1,18 @@
+{
+ "versions": [
+  {
+   "id": "v1",
+   "version": 1,
+   "path": "v1/",
+   "status": "complete",
+   "last_result": "2026-12-04",
+   "generated": "2026-12-04",
+   "pidsmaker": "5.0.0",
+   "commit": "171b27b39",
+   "datasets": 9,
+   "systems": 18,
+   "results": 162
+  }
+ ],
+ "latest": "v1"
+}
