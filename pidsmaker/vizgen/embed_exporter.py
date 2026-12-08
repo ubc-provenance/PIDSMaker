@@ -15,7 +15,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import torch
 
-from pidsmaker.utils.data_utils import batch_to_device
+from pidsmaker.utils.data_utils import batch_to_device, set_original_node_ids, to_original_node_ids
+from pidsmaker.utils.dataset_utils import _graph_node_ids
 from pidsmaker.utils.utils import log
 
 
@@ -57,6 +58,40 @@ def _edge_type_ids(batch, n):
         return np.full(n, -1, dtype=int)
 
 
+def load_test_graphs(graphs_dir, cfg):
+    """(test_data, max_node_num) cached in `graphs_dir`, or None. Also registers the original
+    IDs of the compacted node IDs, for `to_original_node_ids`."""
+    viz_file = os.path.join(graphs_dir, "viz_test_graphs.pkl")
+    full_file = os.path.join(graphs_dir, "torch_graphs.pkl")
+    if os.path.exists(viz_file):
+        log(f"Loading preprocessed test graphs from viz cache: {viz_file}")
+        test_data, max_node_num = torch.load(viz_file, map_location="cpu", weights_only=False)
+    elif os.path.exists(full_file):
+        log(f"Loading preprocessed graphs from cache: {full_file}")
+        _, _, test_data, max_node_num = torch.load(full_file, map_location="cpu", weights_only=False)
+    else:
+        return None
+
+    ids_file = os.path.join(graphs_dir, "original_node_ids.pkl")
+    if os.path.exists(ids_file):
+        node_ids = torch.load(ids_file, weights_only=False)
+    elif getattr(cfg.batching, "compact_node_ids", False):
+        # Older caches: compaction ranks node IDs, so the sorted graph node IDs are the map
+        nodes = _graph_node_ids(cfg)
+        node_ids = torch.tensor(sorted(nodes)) if nodes else None
+        if node_ids is None or len(node_ids) != max_node_num:
+            raise ValueError(
+                f"Cannot map the compacted node IDs of {graphs_dir} back to database IDs "
+                f"({0 if node_ids is None else len(node_ids)} graph nodes vs {max_node_num}): "
+                f"retrain the run with --save_for_viz to cache them."
+            )
+        log(f"Rebuilt the original IDs of {len(node_ids)} compacted nodes from the graphs")
+    else:
+        node_ids = None
+    set_original_node_ids(node_ids)
+    return test_data, max_node_num
+
+
 def extract_encoder_embeddings(
     model,
     test_data,
@@ -77,14 +112,17 @@ def extract_encoder_embeddings(
                 batch = batch_to_device(batch, device)
                 h, h_src, h_dst = model.embed(batch, inference=True)
 
+                # Compacted -> database IDs (used by labels and metadata)
                 if hasattr(batch, "original_n_id"):
-                    orig_n_id = batch.original_n_id.cpu().numpy()
+                    orig_n_id = to_original_node_ids(batch.original_n_id).cpu().numpy()
                 else:
-                    orig_n_id = np.arange(h.shape[0] if isinstance(h, torch.Tensor) else h[0].shape[0])
+                    n = h.shape[0] if isinstance(h, torch.Tensor) else h[0].shape[0]
+                    orig_n_id = to_original_node_ids(torch.arange(n)).numpy()
 
                 if hasattr(batch, "original_edge_index"):
-                    src_g = batch.original_edge_index[0].cpu().numpy()
-                    dst_g = batch.original_edge_index[1].cpu().numpy()
+                    orig_ei = to_original_node_ids(batch.original_edge_index).cpu()
+                    src_g = orig_ei[0].numpy()
+                    dst_g = orig_ei[1].numpy()
                     times = batch.edge_time.cpu().numpy() if hasattr(batch, "edge_time") else np.zeros(len(src_g), dtype=int)
                     ets = _edge_type_ids(batch, len(src_g))
                     for u, v, t, et in zip(src_g, dst_g, times, ets):
@@ -98,8 +136,9 @@ def extract_encoder_embeddings(
                     if len(src_l) == 0:
                         pass  # Empty batch — no edges to process
                     elif len(orig_n_id) > 0 and (src_l.max() >= len(orig_n_id) or dst_l.max() >= len(orig_n_id)):
-                        # edge_index contains global IDs — use them directly
-                        for u, v, t, et in zip(src_l, dst_l, times, ets):
+                        # edge_index holds global (compacted) IDs: map them back
+                        ei = to_original_node_ids(batch.edge_index).cpu().numpy()
+                        for u, v, t, et in zip(ei[0], ei[1], times, ets):
                             global_edges.add((int(u), int(v), int(t), int(et)))
                     else:
                         for u, v, t, et in zip(orig_n_id[src_l], orig_n_id[dst_l], times, ets):
@@ -160,80 +199,73 @@ def extract_encoder_embeddings(
     return ExtractionResult(embeddings=all_embeddings, edges=global_edges)
 
 
-def _load_edges_from_nx_graphs(cfg) -> "np.ndarray | set":
-    """Load edges from preprocessed PyG graphs (faster and consistent with encoder), fallback to NX graphs.
-    """
+def _load_edges_from_nx_graphs(cfg, graphs_dir=None) -> "np.ndarray | set":
+    """Edges of the run's preprocessed graphs (`graphs_dir`), else of its NX graphs."""
     dataset = cfg.dataset.name
     artifact_dir = getattr(cfg, "_artifact_dir", "/home/artifacts")
     edges: set[tuple[int, int, int]] = set()
 
-    # Strategy 1: Load from PyG preprocessed graphs
-    patterns = [
-        os.path.join(artifact_dir, "batching", "batching", "*", dataset, "preprocessed_graphs", "viz_test_graphs.pkl"),
-        os.path.join(artifact_dir, "batching", "batching", "*", dataset, "preprocessed_graphs", "torch_graphs.pkl")
-    ]
-    for pattern in patterns:
-        matches = glob.glob(pattern)
-        if matches:
-            matches.sort(key=os.path.getmtime, reverse=True)
-            cache_file = matches[0]
-            try:
-                log(f"[embed_exporter] Extracting edges from preprocessed cache: {cache_file}")
-                data = torch.load(cache_file, map_location="cpu", weights_only=False)
-                test_data = data[0] if len(data) == 2 else data[2]
+    # Strategy 1: the run's own preprocessed graphs (not the newest cache of any run)
+    cache_dir = graphs_dir or cfg.batching._preprocessed_graphs_dir
+    try:
+        loaded = load_test_graphs(cache_dir, cfg)  # raises if IDs can't be mapped
+        test_data = loaded[0] if loaded is not None else []
 
-                # Collect one vectorised (E,4) block per batch instead of a Python
-                # per-edge `edges.add((int(u),...))` loop. That loop ran once per
-                # edge (tens of millions on THEIA/E5) and was the generation
-                # bottleneck *and* the reason the console looked frozen — it emits
-                # no output for minutes. numpy stack + a single np.unique replaces
-                # it, and we log per graph-part so progress is visible.
-                edge_arrays = []
-                n_parts = len(test_data)
-                for pi, dataset_part in enumerate(test_data):
-                    for batch in dataset_part:
-                        orig_n_id = batch.original_n_id.numpy() if hasattr(batch, "original_n_id") else None
-                        if hasattr(batch, "original_edge_index"):
-                            src = batch.original_edge_index[0].numpy()
-                            dst = batch.original_edge_index[1].numpy()
-                        else:
-                            src_l = batch.edge_index[0].numpy()
-                            dst_l = batch.edge_index[1].numpy()
-                            if len(src_l) == 0:
-                                continue
-                            # map local batch ids to global node ids when a valid
-                            # mapping exists; otherwise the ids are already global.
-                            if (orig_n_id is not None and len(orig_n_id) > 0
-                                    and src_l.max() < len(orig_n_id) and dst_l.max() < len(orig_n_id)):
-                                src = orig_n_id[src_l]
-                                dst = orig_n_id[dst_l]
-                            elif orig_n_id is not None:
-                                src, dst = src_l, dst_l
-                            else:
-                                continue
-                        if len(src) == 0:
-                            continue
-                        times = batch.edge_time.numpy() if hasattr(batch, "edge_time") else np.zeros(len(src), dtype=np.int64)
-                        ets = np.asarray(_edge_type_ids(batch, len(src)))
-                        edge_arrays.append(np.stack([src, dst, times, ets], axis=1).astype(np.int64, copy=False))
-                    raw = sum(len(a) for a in edge_arrays)
-                    log(f"[embed_exporter] edges: scanned graph part {pi + 1}/{n_parts} ({raw:,} raw edges so far)")
-                if edge_arrays:
-                    stacked = np.concatenate(edge_arrays)
-                    log(f"[embed_exporter] Deduplicating {len(stacked):,} raw edges…")
-                    # Dedup with a byte-view 1-D unique (far faster than
-                    # np.unique(axis=0) on millions of 4-wide rows) and return the
-                    # numpy array directly — building a Python set of millions of
-                    # (u,v,t,et) tuples was slow and memory-heavy (looked like a
-                    # hang). Consumers only iterate + index + len the result.
-                    sv = np.ascontiguousarray(stacked)
-                    rows = sv.view(np.dtype((np.void, sv.dtype.itemsize * sv.shape[1]))).reshape(-1)
-                    uniq = stacked[np.unique(rows, return_index=True)[1]]
-                    log(f"[embed_exporter] Extracted {len(uniq):,} unique edges from cache ({len(stacked):,} raw).")
-                    if len(uniq):
-                        return uniq
-            except Exception as e:
-                log(f"[embed_exporter] Error loading PyG cache {cache_file}: {e}")
+        # Collect one vectorised (E,4) block per batch instead of a Python
+        # per-edge `edges.add((int(u),...))` loop. That loop ran once per
+        # edge (tens of millions on THEIA/E5) and was the generation
+        # bottleneck *and* the reason the console looked frozen — it emits
+        # no output for minutes. numpy stack + a single np.unique replaces
+        # it, and we log per graph-part so progress is visible.
+        edge_arrays = []
+        n_parts = len(test_data)
+        for pi, dataset_part in enumerate(test_data):
+            for batch in dataset_part:
+                # compacted -> database IDs
+                orig_n_id = to_original_node_ids(batch.original_n_id).numpy() if hasattr(batch, "original_n_id") else None
+                if hasattr(batch, "original_edge_index"):
+                    orig_ei = to_original_node_ids(batch.original_edge_index)
+                    src = orig_ei[0].numpy()
+                    dst = orig_ei[1].numpy()
+                else:
+                    src_l = batch.edge_index[0].numpy()
+                    dst_l = batch.edge_index[1].numpy()
+                    if len(src_l) == 0:
+                        continue
+                    # map local batch ids to global node ids when a valid
+                    # mapping exists; otherwise the ids are already global.
+                    if (orig_n_id is not None and len(orig_n_id) > 0
+                            and src_l.max() < len(orig_n_id) and dst_l.max() < len(orig_n_id)):
+                        src = orig_n_id[src_l]
+                        dst = orig_n_id[dst_l]
+                    elif orig_n_id is not None:
+                        ei = to_original_node_ids(batch.edge_index).numpy()
+                        src, dst = ei[0], ei[1]
+                    else:
+                        continue
+                if len(src) == 0:
+                    continue
+                times = batch.edge_time.numpy() if hasattr(batch, "edge_time") else np.zeros(len(src), dtype=np.int64)
+                ets = np.asarray(_edge_type_ids(batch, len(src)))
+                edge_arrays.append(np.stack([src, dst, times, ets], axis=1).astype(np.int64, copy=False))
+            raw = sum(len(a) for a in edge_arrays)
+            log(f"[embed_exporter] edges: scanned graph part {pi + 1}/{n_parts} ({raw:,} raw edges so far)")
+        if edge_arrays:
+            stacked = np.concatenate(edge_arrays)
+            log(f"[embed_exporter] Deduplicating {len(stacked):,} raw edges…")
+            # Dedup with a byte-view 1-D unique (far faster than
+            # np.unique(axis=0) on millions of 4-wide rows) and return the
+            # numpy array directly — building a Python set of millions of
+            # (u,v,t,et) tuples was slow and memory-heavy (looked like a
+            # hang). Consumers only iterate + index + len the result.
+            sv = np.ascontiguousarray(stacked)
+            rows = sv.view(np.dtype((np.void, sv.dtype.itemsize * sv.shape[1]))).reshape(-1)
+            uniq = stacked[np.unique(rows, return_index=True)[1]]
+            log(f"[embed_exporter] Extracted {len(uniq):,} unique edges from cache ({len(stacked):,} raw).")
+            if len(uniq):
+                return uniq
+    except Exception as e:
+        log(f"[embed_exporter] Error loading PyG cache {cache_dir}: {e}")
 
     # Strategy 2: Fallback to NX graphs
     graphs_dir = cfg.construction._graphs_dir
@@ -321,6 +353,7 @@ def parse_scores_file(scores_path: str, malicious_node_ids: set) -> tuple[set, s
 def extract_word2vec_embeddings(
     cfg,
     malicious_node_ids: set,
+    graphs_dir: str | None = None,
 ) -> ExtractionResult:
     """Extract raw Word2Vec node embeddings (static — single time window).
 
@@ -398,7 +431,7 @@ def extract_word2vec_embeddings(
     log(f"[embed_exporter] Extracted {len(all_embeddings)} Word2Vec embeddings.")
 
     # Fast edge loading — NX pickles, not batched PyG graphs
-    global_edges = _load_edges_from_nx_graphs(cfg)
+    global_edges = _load_edges_from_nx_graphs(cfg, graphs_dir)
 
     return ExtractionResult(embeddings=all_embeddings, edges=global_edges)
 

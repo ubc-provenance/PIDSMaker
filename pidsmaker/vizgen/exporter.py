@@ -40,6 +40,7 @@ from pidsmaker.vizgen.dimensionality_reduction import reduce_to_3d
 from pidsmaker.vizgen.embed_exporter import (
     extract_encoder_embeddings,
     extract_word2vec_embeddings,
+    load_test_graphs,
     smart_sample,
 )
 from pidsmaker.vizgen.html_builder import build_html
@@ -263,7 +264,9 @@ def run_visualization(args, cfg):
         log(f"{'='*60}")
 
         if mode_type == "word2vec":
-            result = extract_word2vec_embeddings(cfg, malicious_ids)
+            # edges from this run's graphs
+            graphs_dir = models[0].get("preprocessed_graphs_dir") if models else None
+            result = extract_word2vec_embeddings(cfg, malicious_ids, graphs_dir)
             title = job["title"]
         else:
             # Load model and data (only once)
@@ -274,15 +277,10 @@ def run_visualization(args, cfg):
                 _cache_dir = cfg.batching._preprocessed_graphs_dir
                 if job.get("model_info", {}).get("preprocessed_graphs_dir"):
                     _cache_dir = job["model_info"]["preprocessed_graphs_dir"]
-                _cache_file = os.path.join(_cache_dir, "torch_graphs.pkl")
-                _viz_cache_file = os.path.join(_cache_dir, "viz_test_graphs.pkl")
-
-                if os.path.exists(_viz_cache_file):
-                    log(f"Loading preprocessed test graphs from viz cache: {_viz_cache_file}")
-                    test_data, max_node_num = torch.load(_viz_cache_file, weights_only=False)
-                elif os.path.exists(_cache_file):
-                    log(f"Loading preprocessed graphs from cache: {_cache_file}")
-                    _, _, test_data, max_node_num = torch.load(_cache_file, weights_only=False)
+                # also registers the original node IDs
+                loaded = load_test_graphs(_cache_dir, cfg)
+                if loaded is not None:
+                    test_data, max_node_num = loaded
                 else:
                     log("No cached graphs found, recomputing...")
                     try:
