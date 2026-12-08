@@ -27,7 +27,7 @@ from pidsmaker.factory import (
 from pidsmaker.objectives.predict_node_type import NODE_LOSS_MASK_KEY
 from pidsmaker.tasks.batching import get_preprocessed_graphs
 from pidsmaker.utils import console
-from pidsmaker.utils.data_utils import batch_to_device, save_model
+from pidsmaker.utils.data_utils import batch_to_device, get_original_node_ids, save_model
 from pidsmaker.utils.utils import PeakCPUMemory, get_device, log, log_tqdm, set_seed
 
 from . import inference_loop
@@ -94,6 +94,10 @@ def main(cfg):
         if not os.path.exists(viz_cache_file):
             log("Caching test graphs to disk for visualization reuse...")
             torch.save((test_data, max_node_num), viz_cache_file)
+        # Original IDs of the compacted node IDs, as the batching task saves them
+        node_ids_file = os.path.join(viz_cache_dir, "original_node_ids.pkl")
+        if get_original_node_ids() is not None and not os.path.exists(node_ids_file):
+            torch.save(get_original_node_ids(), node_ids_file)
 
     model = build_model(
         data_sample=train_data[0][0], device=device, cfg=cfg, max_node_num=max_node_num,
