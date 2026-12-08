@@ -223,7 +223,7 @@ def run_visualization(args, cfg):
 
     modes = []
     if embeddings in ("word2vec", "both"):
-        modes.append({"type": "word2vec", "suffix": "word2vec", "title": f"{cfg.dataset.name} — Word2Vec Raw Embeddings"})
+        modes.append({"type": "word2vec", "suffix": "word2vec", "title": f"{cfg.dataset.name} — {cfg.featurization.used_method} raw features"})
     if embeddings in ("encoder", "both"):
         if not models:
             raise ValueError(f"No trained models found for dataset {cfg.dataset.name}")

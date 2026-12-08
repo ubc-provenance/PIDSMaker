@@ -8,6 +8,7 @@ dataset manageable, and packages the result for dimensionality reduction.
 from __future__ import annotations
 
 import glob
+import hashlib
 import os
 from dataclasses import dataclass, field
 
@@ -331,7 +332,12 @@ def extract_word2vec_embeddings(
 
     # Try to load cached indexid2vec first
     cache_dir = getattr(cfg, "_artifact_dir", "/home/artifacts")
-    cache_path = os.path.join(cache_dir, f"viz_w2v_cache_{cfg.dataset.name}.pkl")
+    # Keyed on the featurization config, so runs never share vectors
+    method = cfg.featurization.used_method
+    key = hashlib.md5(
+        repr((cfg.construction, cfg.transformation, cfg.featurization)).encode()
+    ).hexdigest()[:10]
+    cache_path = os.path.join(cache_dir, f"viz_feat_cache_{cfg.dataset.name}_{method}_{key}.pkl")
 
     indexid2vec = None
     if os.path.exists(cache_path):
@@ -379,7 +385,7 @@ def extract_word2vec_embeddings(
             TemporalEmbedding(
                 node_id=node_id,
                 time_window_idx=0,
-                time_window_label="Word2Vec (static)",
+                time_window_label=f"{method} (static)",
                 embedding=vec,
                 label=gt_label,
                 detection_status=0,   # raw embeddings: unscored
