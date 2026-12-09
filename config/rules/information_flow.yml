@@ -1,0 +1,62 @@
+description: >
+  Data received from external addresses is untrusted, and alerts are raised when it is executed and
+  when the resulting processes modify the system or send secrets outside. The rules are adapted from
+  SLEUTH (Hossain et al., USENIX Security 2017) and contain no attack-specific indicators.
+
+nodes:
+  external_address:
+    type: netflow
+    external: True
+  any_file:
+    type: file
+  system_file:
+    - type: file
+      path: ^/(etc|boot|s?bin|lib(32|64)?|usr/(s?bin|lib(32|64|exec)?)|usr/local/(s?bin|lib(exec)?|etc))/
+    - type: file
+      path: /\.ssh/authorized_keys$|^/var/(spool/)?cron/
+    - type: file
+      path: (?i)^(\\\\\?\\)?[a-z]:\\windows\\(system32|syswow64)\\
+  secret_file:
+    - type: file
+      path: ^/etc/(g?shadow|sudoers|master\.passwd|spwd\.db)$
+    - type: file
+      path: /\.ssh/id_[a-z0-9]+$|^/etc/ssh/ssh_host_[a-z0-9]+_key$
+    - type: file
+      path: (?i)\\system32\\config\\(sam|security)$|\\ntds\.dit$
+
+edges:
+  execution: EVENT_EXECUTE, MODULE_LOADED
+  process_creation: EVENT_CLONE, PROCESS_EXECUTED
+  receive: EVENT_READ, EVENT_RECVFROM, EVENT_RECVMSG, FILE_READ, NETFLOW_PACKET_RECEIVED
+  send: EVENT_WRITE, EVENT_SENDTO, EVENT_SENDMSG, FILE_WRITTEN, NETFLOW_PACKET_SENT
+
+tags:
+  untrusted_data:
+    initial: external_address
+    propagate: receive, send, execution, process_creation
+  secret_data:
+    initial: secret_file
+    propagate: receive, send, process_creation
+  # Processes running untrusted code (see the rule `untrusted_execution`) and their children
+  untrusted_code:
+    propagate: process_creation
+
+rules:
+  untrusted_execution:
+    description: A process executes a file containing data from an external address
+    edges: execution
+    src: untrusted_data, any_file  # TRACE records executions between processes, without the file
+    score: 1.0
+    tag_dst: untrusted_code
+  system_modification:
+    description: A process running untrusted code writes to a system file
+    edges: send
+    src: untrusted_code
+    dst: system_file
+    score: 1.0
+  secret_leak:
+    description: A process running untrusted code that has read secrets writes to an external address
+    edges: send
+    src: untrusted_code, secret_data
+    dst: external_address
+    score: 1.0

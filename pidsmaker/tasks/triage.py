@@ -9,7 +9,7 @@ from pidsmaker.triage.tracing_methods import (
     depimpact,
     ocrapt_subgraph,
 )
-from pidsmaker.utils.utils import listdir_sorted, log
+from pidsmaker.utils.utils import get_all_graphs_for_dates, listdir_sorted, log
 
 
 def get_new_stats(tw_to_info, evaluation_results, cfg):
@@ -107,10 +107,16 @@ def main(cfg):
             best_stats = stats
             best_model_epoch = model_epoch_dir
 
-    sorted_tw_paths = sorted(os.listdir(os.path.join(cfg.feat_inference._edge_embeds_dir, "test")))
-    tw_to_time = {}
-    for tw, tw_file in enumerate(sorted_tw_paths):
-        tw_to_time[tw] = tw_file[:-20]
+    if cfg.featurization.used_method.strip() == "none":  # no feature files (rules)
+        graphs = get_all_graphs_for_dates(cfg.transformation._graphs_dir, cfg.dataset.test_dates)
+        tw_to_time = {tw: os.path.basename(path) for tw, path in enumerate(graphs)}
+    else:
+        sorted_tw_paths = sorted(
+            os.listdir(os.path.join(cfg.feat_inference._edge_embeds_dir, "test"))
+        )
+        tw_to_time = {}
+        for tw, tw_file in enumerate(sorted_tw_paths):
+            tw_to_time[tw] = tw_file[:-20]
 
     method = cfg.evaluation.used_method.strip()
 
