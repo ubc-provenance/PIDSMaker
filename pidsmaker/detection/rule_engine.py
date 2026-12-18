@@ -52,8 +52,8 @@ class Events:
     """Events sorted by time.
 
     `edge_types` are indices in `vocabulary`, the names of the edge types. `attributes` maps the
-    attributes used by the rules to (indices, values) for categorical attributes, and to an array for
-    numeric ones. `labels` are the labels of the events, if the dataset has any."""
+    attributes used by the rules to (indices, values) for categorical attributes, and to an array
+    for numeric ones. `labels` are the labels of the events, if the dataset has any."""
 
     src: np.ndarray
     dst: np.ndarray
@@ -110,7 +110,8 @@ class SlidingCount:
     def __init__(self, count):
         self.count = count
         self.duration = int(count.minutes * 60_000_000_000)
-        self.windows = {}  # {nodes of `by`: (events of the last minutes, occurrences of each value)}
+        # {nodes of `by`: (events of the last minutes, occurrences of each value)}
+        self.windows = {}
 
     def add(self, src, dst, time):
         """Adds an event and returns the count of its nodes."""
@@ -193,7 +194,7 @@ class RuleEngine:
         return holds
 
     def _event_classes(self, events):
-        """Classes of the events: (indices, [(edge type, rules whose conditions on events hold)])."""
+        """Classes of the events: (indices, [(edge type, rules whose event conditions hold)])."""
         indices = events.edge_types.astype(np.int64)
         classes = [(name, frozenset()) for name in events.vocabulary]
         for i in self.conditional:

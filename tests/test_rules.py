@@ -156,6 +156,7 @@ class TestEventConditions:
         events = logons("1>2", "1>2", "1>2")
         assert run(engine_of(where={"bytes": ">= 100"}), events, bytes=sizes)[0] == [0, 1, 0]
         assert run(engine_of(where={"bytes": "< 100"}), events, bytes=sizes)[0] == [1, 0, 0]
+        assert run(engine_of(where={"bytes": ">1e2"}), events, bytes=sizes)[0] == [0, 0, 0]
 
     def test_rules_have_their_own_conditions(self):
         rules = {
@@ -280,6 +281,7 @@ class TestRulesetFiles:
             ("rules", "r", {"edges": "LogOn", "where": {"typo": 1}}, "unknown attribute"),
             ("rules", "r", {"edges": "LogOn", "where": {"success": "typo"}}, "unknown `success`"),
             ("rules", "r", {"edges": "LogOn", "where": {"bytes": "many"}}, "needs a comparison"),
+            ("rules", "r", {"edges": "LogOn", "where": {"bytes": ">= 1.2.3"}}, "needs a comparison"),
             ("rules", "r", {"edges": "LogOn", "new": "yes"}, "should be a boolean"),
             (
                 "rules",

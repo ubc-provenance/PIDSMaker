@@ -1,9 +1,9 @@
 """Rule-based detection (`training.used_method: rules`): no model is trained.
 
 The rules of `training.rules.ruleset` run on the events of the graphs of the validation and test
-days. The training days are only read by the rules on new events. The score of an event is the sum of the scores of the rules it matches, 0 if it matches none.
-Scores are saved like the losses of the models, at epoch 0, so every evaluation of edge-level losses
-runs on them.
+days (the training days are only read by the rules on `new` events). The score of an event is the
+sum of the scores of the rules it matches, 0 if it matches none. Scores are saved like the losses of
+the models, at epoch 0, so every evaluation of edge-level losses runs on them.
 
 The alerts are also saved in `alerts/{val,test}.csv`, in the folder of the training task: one line
 per rule, source and destination, with the number of events and the time of the first one.
@@ -224,9 +224,10 @@ def main(cfg):
     engine = RuleEngine(ruleset, node_sets)
 
     if engine.known_pairs:
+        attributes = used_attributes(ruleset, schema)
         graphs = get_all_graphs_for_dates(cfg.transformation._graphs_dir, cfg.dataset.train_dates)
         for path in log_tqdm(graphs, desc="Training days"):
-            engine.learn(read_events(path, used_attributes(ruleset, schema)))
+            engine.learn(read_events(path, attributes))
 
     for split, dates in [("val", cfg.dataset.val_dates), ("test", cfg.dataset.test_dates)]:
         start = timer()

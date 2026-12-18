@@ -105,11 +105,6 @@ class Ruleset:
     tags: dict  # {name: Tag}
     rules: tuple  # of Rule
 
-    @property
-    def edge_types(self):
-        """Edge types used by the rules."""
-        return frozenset().union(*(rule.edges for rule in self.rules))
-
     def applicable_to(self, schema):
         """The ruleset with only the rules that can match events of a dataset of this schema: those
         with some of their edge types and all the attributes of their events."""
@@ -164,7 +159,7 @@ def load_ruleset(text):
         raise RulesetError(f"Invalid ruleset: {e}") from None
 
 
-NUMERIC_CONDITION = re.compile(r"\s*(>=|<=|>|<)\s*(-?[0-9.]+(?:e[0-9]+)?)\s*", re.IGNORECASE)
+NUMERIC_CONDITION = re.compile(r"\s*(>=|<=|>|<)\s*(\S+)\s*")
 
 
 def _parse_attribute_condition(attribute, value, where):
@@ -181,9 +176,13 @@ def _parse_attribute_condition(attribute, value, where):
 
     if definitions[0].kind == "numeric":
         match = NUMERIC_CONDITION.fullmatch(str(value))
-        if not match:
+        try:
+            number = float(match.group(2)) if match else None
+        except ValueError:
+            number = None
+        if number is None:
             raise RulesetError(f"{where}: `{attribute}` needs a comparison (e.g. `>= 100`)")
-        return AttributeCondition(attribute, operator=match.group(1), number=float(match.group(2)))
+        return AttributeCondition(attribute, operator=match.group(1), number=number)
 
     known = {str(v) for attr in definitions for v in attr.values}
     values, excluded = set(), set()
