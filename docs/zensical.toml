@@ -143,6 +143,10 @@ icon = "fontawesome/brands/discord"
 link = "https://discord.gg/jecmkTABUg"
 name = "Join the PIDSMaker Discord"
 
+# `status: new` in the front matter of a page puts a "New" badge on it in the navigation
+[project.extra.status]
+new = "Recently added"
+
 # Old URLs, kept so that links to the previous layout of the docs still work.
 [project.plugins.redirects.redirect_maps]
 "ten-minute-install.md" = "getting-started/installation.md"

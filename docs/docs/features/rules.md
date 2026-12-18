@@ -1,6 +1,7 @@
 ---
 title: Rule-based detection
 description: Detect attacks with rules instead of a trained model, follow the flow of untrusted data between processes and files, and write your own rulesets in YAML.
+status: new
 ---
 
 # Rule-based detection

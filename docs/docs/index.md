@@ -111,6 +111,7 @@ PIDSMaker gives the community **one framework**, maintained in the open, that fi
     ```shell
     pidsmaker velox CADETS_E3          # a provenance IDS
     pidsmaker euler LANL               # a network IDS
+    pidsmaker rules CADETS_E3          # rules instead of a model (new)
     pidsmaker kairos THEIA_E3 --wandb  # logged to Weights & Biases
     ```
 
@@ -172,7 +173,7 @@ PIDSMaker gives the community **one framework**, maintained in the open, that fi
 
     ---
 
-    Write a new system, or use [pretrained encoders](features/pretrained_encoders.md), [tuning](features/tuning.md), [adversarial attacks](features/attacks.md) and [triage](features/triage.md).
+    Write a new system, or use [pretrained encoders](features/pretrained_encoders.md), [tuning](features/tuning.md), [adversarial attacks](features/attacks.md), [triage](features/triage.md) and [rule-based detection](features/rules.md) <span class="pm-new">New</span>.
 
 </div>
 
