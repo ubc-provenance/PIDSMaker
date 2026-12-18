@@ -99,7 +99,8 @@ def main(args):
     dataset_cfg = DATASET_DEFAULT_CONFIG[DATASET]
     (source,) = download(DATASET, datasets_dir=args.datasets_dir)
     with open(os.path.join(source, "manifest.json")) as f:
-        source_tables = json.load(f)["tables"]
+        source_manifest = json.load(f)
+    source_tables = source_manifest["tables"]
     db = duckdb.connect()
     for table, info in source_tables.items():
         files = sql_list(os.path.join(source, table, name) for name in info["files"])
@@ -151,6 +152,8 @@ def main(args):
 
     shutil.rmtree(SAMPLE_DIR, ignore_errors=True)
     manifest = {"format_version": 1, "database": DATASET.lower(), "tables": {}}
+    if "version" in source_manifest:  # version of the dataset (pidsmaker/datasets.py)
+        manifest["version"] = source_manifest["version"]
     for table, query in queries.items():
         os.makedirs(os.path.join(SAMPLE_DIR, table))
         path = os.path.join(SAMPLE_DIR, table, "part-00000.parquet")

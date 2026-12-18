@@ -40,7 +40,7 @@ cadets_e3/
   subject_node_table/part-00000.parquet
 ```
 
-The manifest lists the files, columns, number of rows and order of each table. Events are sorted by `timestamp_rec, event_uuid`; node tables keep the order in which the framework reads them (results depend on it). The datasets were built with the preprocessing scripts of PIDSMaker.
+The manifest lists the files, columns, number of rows and order of each table. Events are sorted by `timestamp_rec, event_uuid`; node tables keep the order in which the framework reads them (results depend on it). The datasets were exported from the databases of earlier versions of PIDSMaker (`"source": "postgres"` in their manifest), built from the raw files of each source.
 
 | Dataset | Folder | Events | Size (GB) | Source |
 |---|---|--:|--:|---|
@@ -64,6 +64,23 @@ The manifest lists the files, columns, number of rows and order of each table. E
 | PROVENANCE_BENIGN | `PROVENANCE_BENIGN` | 244K | 0.002 | Benign workloads captured with auditd ([collection scripts](https://github.com/ubc-provenance/PIDSMaker/tree/spider/scripts/provenance_capture)), to pretrain SPIDER |
 
 The attack scenarios, ground truth and statistics of each dataset are described in the [documentation](https://ubc-provenance.github.io/PIDSMaker/guide/datasets/). The ground truth of the provenance datasets is distributed with PIDSMaker; the events of the network datasets are labelled (`label` column).
+
+## Versions
+
+Each version of the datasets is a tag of this repository; `main` is the latest.
+
+| Version | Tag | Changes |
+|---|---|---|
+| 2 (December 2026) | `v2` | `CLEARSCOPE_E3`, `CLEARSCOPE_E5` and `TRACE_E3`: the remote address and port of the netflows (`dst_addr`, `dst_port` of `netflow_node_table`), read from the raw DARPA logs. In version 1, they were the first two characters of the UUID of each netflow (a bug of the scripts that built the databases, [orthrus#24](https://github.com/ubc-provenance/orthrus/issues/24)). Nothing else changed: same rows, same order, same events. The manifests of these datasets have `"version": 2`. |
+| 1 (November 2026) | `v1` | First release. |
+
+PIDSMaker downloads the latest version, and updates older copies. To download version 1:
+
+```shell
+pidsmaker download CLEARSCOPE_E3 --version 1
+```
+
+or, without PIDSMaker: `huggingface_hub.snapshot_download("pidsmaker/datasets", repo_type="dataset", revision="v1", allow_patterns=["clearscope_e3/*"])`.
 
 ## License
 
