@@ -53,19 +53,6 @@
 
 _include_yml: default
 
-construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
-  time_window_size: 15.0
-  use_hashed_label: False
-  fuse_edge: True
-  multi_dataset: none
-  cleaning:
-    used_methods: none
-transformation:
-  used_methods: none
-
 featurization:
   used_method: graph2vec
   emb_dim: 256  # dimension of the graph embedding
@@ -74,15 +61,6 @@ featurization:
   training_split: train
   tokenization:
     used_method: none  # graph2vec only uses node and edge types
-  graph2vec:
-    wl_iterations: 4  # depth d of the WL kernel: 4 on large graphs (CADETS, THEIA), 3 on small ones (CLEARSCOPE)
-    negative: 15
-    min_count: 1
-    alpha: 0.025
-    infer_epochs: 100
-    num_workers: 1  # several workers make the training of gensim non-deterministic
-feat_inference:
-  to_remove: True
 
 batching:
   save_on_disk: False
@@ -111,26 +89,15 @@ training:
   encoder:
     dropout: 0.2
     used_methods: textrcnn
-    textrcnn:
-      sequence_length: 128  # L: 128 on CADETS and THEIA, 32 on CLEARSCOPE
-      num_layers: 5
-      rnn_type: lstm
   decoder:
     used_methods: predict_snapshot_embedding
-    predict_snapshot_embedding:
-      decoder: none
-      top_k: 0
 
 evaluation:
   viz_malicious_nodes: False
   ground_truth_version: orthrus
   best_model_selection: best_val_score
   used_method: tw_evaluation
-  tw_evaluation:
-    threshold_method: max_val_loss
   node_evaluation:
-    threshold_method: max_val_loss
     use_kmeans: False
   node_tw_evaluation:
-    threshold_method: max_val_loss
     use_kmeans: False

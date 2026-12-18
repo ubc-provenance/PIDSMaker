@@ -1,0 +1,34 @@
+# Args set by every system. A system config includes this file or default.yml (which includes this
+# file and adds the default values of the methods: featurizations, encoders, objectives...), or
+# another system, with `_include_yml`, and only holds the args that differ.
+#
+# flash, kairos, magic, nodlink, rcaid, threatrace and rules include this file only: their configs
+# leave the method values of default.yml unset, and every value of a task is part of the hash of its
+# folder, so including default.yml would change the folders of their results.
+
+construction:
+  used_method: default
+  use_all_files: True
+  mimicry_edge_num: 0
+  time_window_size: 15.0
+  use_hashed_label: False
+  fuse_edge: True
+  multi_dataset: none
+  node_label_features:
+    subject: type, path, cmd_line
+    file: type, path
+    netflow: type, remote_ip, remote_port
+  # Cleaning of the raw data before building the graphs (see docs/docs/reference/cleaning.md).
+  # `none` builds the graphs of the original systems.
+  cleaning:
+    used_methods: none
+transformation:
+  used_methods: none
+
+feat_inference:
+  to_remove: True
+
+evaluation:
+  best_model_selection: best_adp
+  node_evaluation:
+    threshold_method: max_val_loss

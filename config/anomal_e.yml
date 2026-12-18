@@ -11,15 +11,8 @@ _include_yml: egraphsage
 
 training:
   num_epochs: 10
-  patience: 5
-  lr: 0.001
-  node_hid_dim: 128
-  node_out_dim: 128
   decoder:
     used_methods: deep_graph_infomax
-    deep_graph_infomax:
-      decoder: none
-      pca_components: 8
 
 evaluation:
   best_model_selection: last_epoch

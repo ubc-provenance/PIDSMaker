@@ -16,22 +16,13 @@
 # - each level of a path or IP is a hashed token, as in the paper (the code hashes the characters of
 #   the concatenated levels), the vectors are L2-normalized, and the node type is a one-hot feature.
 
+_include_yml: base
+
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
-  time_window_size: 15.0
-  use_hashed_label: False
-  fuse_edge: True
   node_label_features:
     subject: path
     file: path
     netflow: remote_ip, remote_port
-  multi_dataset: none
-  cleaning:
-    used_methods: none
-transformation:
-  used_methods: none
 
 featurization:
   emb_dim: 16
@@ -41,8 +32,6 @@ featurization:
     used_method: hierarchical
     hierarchical:
       substitutions: none
-feat_inference:
-  to_remove: True
 
 batching:
   compact_node_ids: True
@@ -108,10 +97,8 @@ training:
 evaluation:
   viz_malicious_nodes: False
   ground_truth_version: orthrus
-  best_model_selection: best_adp
   used_method: node_evaluation
   node_evaluation:
-    threshold_method: max_val_loss
     use_dst_node_loss: True
     use_kmeans: False
   queue_evaluation:

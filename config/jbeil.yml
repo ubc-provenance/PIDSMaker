@@ -26,9 +26,7 @@ featurization:
 
 batching:
   node_features: node_type
-  edge_features: msg,time_encoding
   intra_graph_batching:
-    used_methods: edges, tgn_last_neighbor
     edges:
       intra_graph_batch_size: 200
     tgn_last_neighbor:

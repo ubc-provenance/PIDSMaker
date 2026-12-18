@@ -1,7 +1,6 @@
 _include_yml: [velox, pretrained]
 
 training:
-  lr: 0.0001
   num_epochs: 14
   node_out_dim: 64
   node_hid_dim: 64

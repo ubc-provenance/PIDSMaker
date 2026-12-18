@@ -21,13 +21,8 @@
 _include_yml: default
 
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
   time_window_size: 30.0  # δ = 30 min (Euler's LANL experiments)
-  use_hashed_label: False
   fuse_edge: False
-  multi_dataset: none
   cleaning:
     used_methods: remove_self_loops
 transformation:
@@ -41,8 +36,6 @@ featurization:
   used_method: only_type
   tokenization:
     used_method: none
-feat_inference:
-  to_remove: True
 
 batching:
   compact_node_ids: True
@@ -70,11 +63,7 @@ training:
   encoder:
     dropout: 0.25
     used_methods: gcn,node_id_embedding,snapshot_gru
-    gcn:
-      activation: relu
-      num_layers: 2
     node_id_embedding:
-      dim: 32
       all_nodes: True
     snapshot_gru:
       hidden_dim: 32
@@ -84,9 +73,6 @@ training:
     predict_edge_contrastive:
       neg_sampling: uniform
       neg_ratio: 10.0
-      decoder: inner_product
-      inner_product:
-        dropout: 0.0
 
 evaluation:
   # Disabled until the NIDS reach their published performance (one point per edge is slow)
@@ -97,8 +83,5 @@ evaluation:
   used_method: edge_evaluation
   edge_evaluation:
     malicious_edge_selection: both_nodes
-    threshold_method: max_val_loss
   node_evaluation:
-    threshold_method: max_val_loss
-    use_dst_node_loss: True
     use_kmeans: False

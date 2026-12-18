@@ -43,14 +43,9 @@ training:
     argus:
       num_layers: 4
   decoder:
-    used_methods: predict_edge_contrastive
     predict_edge_contrastive:
-      decoder: inner_product
       loss: ap
-      ap_margin: 0.8
       neg_ratio: 1.0
-      inner_product:
-        dropout: 0.0
 
 evaluation:
   best_model_selection: last_epoch

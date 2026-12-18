@@ -58,18 +58,6 @@
 
 _include_yml: default
 
-construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
-  time_window_size: 15.0
-  use_hashed_label: False
-  fuse_edge: True
-  node_label_features:
-    subject: type, path, cmd_line
-    file: type, path
-    netflow: type, remote_ip, remote_port
-  multi_dataset: none
 transformation:
   used_methods: merge_edges
   merge_edges:
@@ -83,11 +71,6 @@ featurization:
   used_method: word2vec
   tokenization:
     used_method: nltk
-    nltk:
-      type_aware: True
-      substitutions: none
-feat_inference:
-  to_remove: True
 
 batching:
   node_features: node_emb,node_type
@@ -116,31 +99,19 @@ training:
   encoder:
     dropout: 0.2
     used_methods: shadewatcher
-    shadewatcher:
-      hidden_dims: 32,16
-      kg_dim: 32
-      kg_neg_ratio: 2
-      kg_margin: 1.0
   decoder:
     used_methods: predict_edge_contrastive
     predict_edge_contrastive:
       loss: bpr
       neg_sampling: uniform_dst
       neg_ratio: 2.0
-      decoder: inner_product
       inner_product:
-        dropout: 0.0
         negate: True
     use_few_shot: False
 
 evaluation:
   viz_malicious_nodes: False
   ground_truth_version: orthrus
-  best_model_selection: best_adp
   used_method: node_evaluation
   node_evaluation:
-    threshold_method: max_val_loss
-    max_val_loss:
-      alpha: 1.0
-    use_dst_node_loss: True
     use_kmeans: False

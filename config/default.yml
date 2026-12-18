@@ -1,10 +1,6 @@
+_include_yml: base
+
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
-  time_window_size: 15.0
-  use_hashed_label: False
-  fuse_edge: True
   consistent_edge_types: False
   # Edge attribute used as edge type: `operation` (default event type) or a categorical
   # edge attribute of the dataset schema (e.g. `logon_type` for LANL)
@@ -12,16 +8,10 @@ construction:
   operations: default
   drop_noise_events: True
   benign_training: True
-  multi_dataset: none
   node_label_features:
-    subject: type, path, cmd_line
-    file: type, path
-    netflow: type, remote_ip, remote_port
     host: name
-  # Cleaning of the raw data before building the graphs (see docs/docs/config/cleaning.md).
-  # `none` builds the graphs of the original systems.
+  # Args of the cleaning methods (see docs/docs/reference/cleaning.md)
   cleaning:
-    used_methods: none
     normalize_labels:
       collapse_whitespace: True
       collapse_slashes: True
@@ -32,7 +22,6 @@ construction:
     remove_noisy_netflows:
       ip_categories: multicast, broadcast
 transformation:
-  used_methods: none
   synthetic_attack_naive:
     num_attacks: 1
     num_malicious_process: 5
@@ -87,7 +76,7 @@ featurization:
     min_count: 1
     workers: 1
   graph2vec:  # ProGrapher
-    wl_iterations: 4
+    wl_iterations: 4  # depth d of the WL kernel: 4 on large graphs (CADETS, THEIA), 3 on small ones (CLEARSCOPE)
     negative: 15
     min_count: 1
     alpha: 0.025
@@ -115,7 +104,6 @@ featurization:
       substitutions: none
 feat_inference:
   edge_attributes: all
-  to_remove: True
 
 training:
   # ThreaTrace (`used_method: threatrace` and `threshold_method: threatrace`)
@@ -199,7 +187,7 @@ training:
       kg_neg_ratio: 2
       kg_margin: 1.0
     textrcnn:  # ProGrapher
-      sequence_length: 128
+      sequence_length: 128  # L: 128 on CADETS and THEIA, 32 on CLEARSCOPE
       num_layers: 5
       rnn_type: lstm
   decoder:
@@ -283,7 +271,6 @@ training:
             src_dst_projection_coef: 1
 
 evaluation:
-  best_model_selection: best_adp
   save_figures: True
   evaluate_selected_epoch_only: False
   host_two_stage_evaluation:
@@ -292,7 +279,6 @@ evaluation:
     root_attack_nodes: ""
     test_end: ""
   node_evaluation:
-    threshold_method: max_val_loss
     max_val_loss:
       alpha: 1.0
     use_dst_node_loss: True
