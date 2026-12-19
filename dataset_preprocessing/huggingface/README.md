@@ -74,10 +74,13 @@ Each version of the datasets is a tag of this repository; `main` is the latest.
 | 2 (December 2026) | `v2` | `CLEARSCOPE_E3`, `CLEARSCOPE_E5` and `TRACE_E3`: the remote address and port of the netflows (`dst_addr`, `dst_port` of `netflow_node_table`), read from the raw DARPA logs. In version 1, they were the first two characters of the UUID of each netflow (a bug of the scripts that built the databases, [orthrus#24](https://github.com/ubc-provenance/orthrus/issues/24)). Nothing else changed: same rows, same order, same events. The manifests of these datasets have `"version": 2`. |
 | 1 (November 2026) | `v1` | First release. |
 
-PIDSMaker downloads the latest version, and updates older copies. To download version 1:
+PIDSMaker downloads the latest version; from the release after 6.0.0, it also updates the older
+copies it finds. With PIDSMaker 6.0.0, a copy downloaded before version 2 stays as it is:
+`pidsmaker download CLEARSCOPE_E3 --force` replaces it with the latest. To download version 1:
 
 ```shell
-pidsmaker download CLEARSCOPE_E3 --version 1
+pidsmaker download CLEARSCOPE_E3 --version 1            # PIDSMaker after 6.0.0
+pidsmaker download CLEARSCOPE_E3 --revision v1 --force  # PIDSMaker 6.0.0
 ```
 
 or, without PIDSMaker: `huggingface_hub.snapshot_download("pidsmaker/datasets", repo_type="dataset", revision="v1", allow_patterns=["clearscope_e3/*"])`.
