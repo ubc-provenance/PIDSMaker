@@ -184,3 +184,39 @@ def test_log_order():
     assert sorted(names, key=fix.log_order_key) == [
         "x.json", "x.json.1", "x.json.2", "x.json.10", "y.bin.gz", "y.bin.1.gz", "y.bin.10.gz",
     ]  # fmt: skip
+
+
+def test_resolve():
+    a = ("10.0.0.1", "1001", "1.1.1.1", "80")
+    b = ("10.0.0.2", "1002", "2.2.2.2", "443")
+    assert fix.resolve(None, ("10.0.0.1", "1001")) == (None, "missing")
+    assert fix.resolve([a], ("10.0.0.9", "1001")) == (None, "local_mismatch")
+    assert fix.resolve([a, b], ("10.0.0.2", "1002")) == (("2.2.2.2", "443"), None)
+    assert fix.resolve([a, b, a], ("10.0.0.1", "1001")) == (("1.1.1.1", "80"), None)
+    c = ("10.0.0.1", "1001", "3.3.3.3", "80")
+    assert fix.resolve([a, c], ("10.0.0.1", "1001")) == (None, "ambiguous")
+
+
+def test_uuid_of_several_netflows(tmp_path):
+    """A UUID that names other netflows in other logs (ClearScope counters): the record with the
+    local address and port of the dataset is used, and records that only differ in remote
+    address are refused."""
+    original = str(tmp_path / "v1")
+    write_dataset(original)
+    u = FLOWS[0][0]
+    other = json.dumps({"datum": {"com.bbn.tc.schema.avro.cdm18.NetFlowObject": {
+        "uuid": u, "localAddress": "10.7.7.7", "localPort": 7, "remoteAddress": "7.7.7.7",
+        "remotePort": 7}}}, separators=(",", ":"))  # fmt: skip
+    (tmp_path / "x.json").write_text(json_lines("cdm18", unions=False))
+    (tmp_path / "x.json.1").write_text(other + "\n")  # read last
+    out = str(tmp_path / "v2")
+    assert fix.main(["--dataset_dir", original, "--raw", str(tmp_path / "x.json"), str(tmp_path / "x.json.1"),
+                     "--out", out, "--workers", "1", "--stats", str(tmp_path / "s.json")]) == 0  # fmt: skip
+    check_fixed(out, original)
+    assert json.load(open(tmp_path / "s.json"))["uuids_with_several_records"] == 1
+
+    same_local = other.replace('"10.7.7.7","localPort":7', '"10.0.0.1","localPort":1001')
+    (tmp_path / "x.json.1").write_text(same_local + "\n")
+    with pytest.raises(RuntimeError, match="1 have records with this local address and port but other remote"):
+        fix.main(["--dataset_dir", original, "--raw", str(tmp_path / "x.json"), str(tmp_path / "x.json.1"),
+                  "--out", str(tmp_path / "v2b"), "--workers", "1"])  # fmt: skip

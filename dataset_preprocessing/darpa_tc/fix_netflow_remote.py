@@ -13,6 +13,13 @@ The raw logs are the files of the dataset in the DARPA TC release: JSON (`*.json
 `fastavro`: `pip install fastavro`). Every netflow of the dataset must be in the logs, with the
 same local address and port: the script checks it, and stops otherwise.
 
+The UUIDs of some systems are counters (ClearScope: `00000000-0000-0000-0000-00000000427B`), so
+one UUID can name several netflows in the logs (other device, restart of the recorder). The
+dataset scripts kept the last record of each UUID, in the order in which they read the files
+(not sorted). For each netflow of the dataset, the script therefore takes the records of its UUID
+whose local address and port are the ones of the dataset, and stops if they do not all have the
+same remote address and port.
+
     python dataset_preprocessing/darpa_tc/fix_netflow_remote.py \\
         --dataset_dir ~/.cache/pidsmaker/datasets/clearscope_e3 \\
         --raw /data/clearscope_e3/*.json.tar.gz --out /tmp/clearscope_e3
@@ -106,22 +113,31 @@ def _json_lines(path):
         yield from (line for line in f if MARKER in line)
 
 
+def add_record(flows, uuid, values):
+    """Adds a record to {uuid: [values, ...]}: the distinct records of each UUID, in order."""
+    records = flows.get(uuid)
+    if records is None:
+        flows[uuid] = [values]
+    elif values not in records:
+        records.append(values)
+
+
 def read_json_log(path):
-    """{uuid: values} of the netflows of a JSON log, and the number of records read."""
+    """{uuid: [values, ...]} of the netflows of a JSON log, and the number of records read."""
     flows, n = {}, 0
     for line in _json_lines(path):
         datum = json.loads(line)["datum"]
         for key, record in datum.items():
             if key.endswith(".NetFlowObject"):
-                uuid, values = netflow_values(record)
-                flows[uuid] = values  # the last record of a netflow, as the dataset scripts
+                add_record(flows, *netflow_values(record))
                 n += 1
     return flows, n
 
 
 def read_avro_log(path, schema_path=None):
-    """{uuid: values} of the netflows of an Avro log (an Avro container file, or a sequence of
-    records of the schema `schema_path` without header), and the number of records read."""
+    """{uuid: [values, ...]} of the netflows of an Avro log (an Avro container file, or a
+    sequence of records of the schema `schema_path` without header), and the number of records
+    read."""
     import fastavro
 
     flows, n = {}, 0
@@ -146,8 +162,7 @@ def read_avro_log(path, schema_path=None):
         for record in records:
             datum = record["datum"]
             if isinstance(datum, tuple) and datum[0].endswith(".NetFlowObject"):
-                uuid, values = netflow_values(datum[1])
-                flows[uuid] = values
+                add_record(flows, *netflow_values(datum[1]))
                 n += 1
     return flows, n
 
@@ -161,7 +176,7 @@ def read_log(path, schema_path=None):
 
 def log_order_key(path):
     """Files in the order of the release: `x.json`, `x.json.1`, `x.json.2`, ... and
-    `x.bin.gz`, `x.bin.1.gz`, ..., so that the last record of a netflow wins."""
+    `x.bin.gz`, `x.bin.1.gz`, ...: the order of the records of a UUID in the statistics."""
     name = os.path.basename(path)
     parts = []
     for p in name.replace(".gz", "").replace(".tar", "").split("."):
@@ -172,17 +187,22 @@ def log_order_key(path):
 
 
 def read_logs(paths, schema_path=None, workers=8):
-    """{uuid: values} of the netflows of all the logs (the last record of each netflow, in the
-    order of the files)."""
+    """{uuid: [values, ...]} of the netflows of all the logs (the distinct records of each UUID),
+    and the number of records read."""
     paths = sorted(paths, key=log_order_key)
     flows, total = {}, 0
 
     def merge(path, result):
         nonlocal total
         part, n = result
-        flows.update(part)
+        if not flows:
+            flows.update(part)
+        else:
+            for uuid, records in part.items():
+                for values in records:
+                    add_record(flows, uuid, values)
         total += n
-        log(f"{os.path.basename(path)}: {n:,} netflow records ({len(flows):,} netflows so far)")
+        log(f"{os.path.basename(path)}: {n:,} netflow records ({len(flows):,} UUIDs so far)")
 
     if workers <= 1 or len(paths) == 1:
         for p in paths:
@@ -199,9 +219,25 @@ def read_logs(paths, schema_path=None, workers=8):
 # Dataset
 
 
+def resolve(records, local):
+    """The remote (address, port) of the netflow of the dataset whose local (address, port) is
+    `local`, among the records of its UUID: (remote, None), or (None, reason) when there is no
+    record of this UUID ("missing"), none with this local address and port ("local_mismatch"),
+    or several with other remote addresses or ports ("ambiguous")."""
+    if not records:
+        return None, "missing"
+    remotes = list(dict.fromkeys((ra, rp) for la, lp, ra, rp in records if (la, lp) == local))
+    if not remotes:
+        return None, "local_mismatch"
+    if len(remotes) > 1:
+        return None, "ambiguous"
+    return remotes[0], None
+
+
 def fix_dataset(dataset_dir, flows, out, version=2, max_mismatch=0.0):
     """Writes to `out` a copy of the dataset of `dataset_dir` whose netflows have the remote
-    address and port of `flows` ({uuid: values}). Returns statistics."""
+    address and port of their records in `flows` ({uuid: [values, ...]}, see `resolve`).
+    Returns statistics."""
     import duckdb
     import pyarrow as pa
 
@@ -220,34 +256,32 @@ def fix_dataset(dataset_dir, flows, out, version=2, max_mismatch=0.0):
     old_addr = table.column("dst_addr").to_pylist()
     old_port = table.column("dst_port").to_pylist()
     new_addr, new_port = [], []
-    stats = {"rows": len(uuids), "missing": 0, "local_mismatch": 0, "changed": 0,
-             "remote_null": 0, "examples_missing": [], "examples_mismatch": []}
+    problems = ("missing", "local_mismatch", "ambiguous")
+    stats = {"rows": len(uuids), **{p: 0 for p in problems}, "changed": 0, "remote_null": 0,
+             "uuids_with_several_records": 0, **{f"examples_{p}": [] for p in problems}}
     for uuid, sa, sp, oa, op in zip(uuids, src_addr, src_port, old_addr, old_port):
-        values = flows.get(uuid)
-        if values is None:
-            stats["missing"] += 1
-            if len(stats["examples_missing"]) < 5:
-                stats["examples_missing"].append(uuid)
-            new_addr.append(oa)
-            new_port.append(op)
-            continue
-        la, lp, ra, rp = values
-        if (la, lp) != (sa, sp):
-            stats["local_mismatch"] += 1
-            if len(stats["examples_mismatch"]) < 5:
-                stats["examples_mismatch"].append([uuid, [sa, sp], [la, lp]])
+        records = flows.get(uuid)
+        stats["uuids_with_several_records"] += records is not None and len(records) > 1
+        remote, problem = resolve(records, (sa, sp))
+        if problem:
+            stats[problem] += 1
+            if len(stats[f"examples_{problem}"]) < 5:
+                stats[f"examples_{problem}"].append([uuid, [sa, sp], records])
+            remote = (None, None)  # only kept with --max_mismatch
+        ra, rp = remote
         stats["remote_null"] += ra is None
         stats["changed"] += (ra, rp) != (oa, op)
         new_addr.append(ra)
         new_port.append(rp)
 
-    bad = stats["missing"] + stats["local_mismatch"]
+    bad = sum(stats[p] for p in problems)
     if bad > max_mismatch * len(uuids):
         raise RuntimeError(
             f"The raw logs do not match the dataset: {stats['missing']:,} of its {len(uuids):,} "
-            f"netflows are not in the logs (e.g. {stats['examples_missing']}), "
+            f"netflows are not in the logs (e.g. {[e[0] for e in stats['examples_missing']]}), "
             f"{stats['local_mismatch']:,} have another local address or port "
-            f"(e.g. {stats['examples_mismatch']})"
+            f"(e.g. {stats['examples_local_mismatch']}), {stats['ambiguous']:,} have records with "
+            f"this local address and port but other remote ones (e.g. {stats['examples_ambiguous']})"
         )
 
     tmp = f"{out}.tmp"
@@ -303,8 +337,9 @@ def main(argv=None):
                     help="TCCDMDatum.avsc, for Avro logs without header")
     ap.add_argument("--workers", type=int, default=8, help="Logs read at the same time")
     ap.add_argument("--max_mismatch", type=float, default=0.0,
-                    help="Fraction of netflows allowed to be missing from the logs or to differ "
-                    "in local address and port (default: none)")
+                    help="Fraction of netflows allowed to be missing from the logs, to differ in "
+                    "local address and port or to be ambiguous (default: none); their remote "
+                    "address and port become NULL")
     ap.add_argument("--stats", default=None, help="Writes the statistics to this JSON file")
     args = ap.parse_args(argv)
 
@@ -312,9 +347,9 @@ def main(argv=None):
     if os.path.exists(args.out):
         ap.error(f"{args.out} exists")
     flows, n = read_logs(args.raw, args.avro_schema, args.workers)
-    log(f"{n:,} netflow records, {len(flows):,} netflows in {len(args.raw)} logs")
+    log(f"{n:,} netflow records, {len(flows):,} UUIDs in {len(args.raw)} logs")
     stats = fix_dataset(args.dataset_dir, flows, args.out, args.version, args.max_mismatch)
-    stats.update(raw_records=n, raw_netflows=len(flows), raw_files=sorted(map(os.path.basename, args.raw)),
+    stats.update(raw_records=n, raw_uuids=len(flows), raw_files=sorted(map(os.path.basename, args.raw)),
                  seconds=round(time.time() - start))
     log(json.dumps(stats, indent=1, default=str))
     if args.stats:
