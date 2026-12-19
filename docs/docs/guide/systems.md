@@ -51,7 +51,7 @@ Run any of them with its config name and a dataset:
 
 </div>
 
-All systems are self-supervised and trained on benign data only. PIDSs flag the entities (processes, files, netflows) whose activity deviates from what they learned; NIDSs flag the authentications or flows that their model finds unlikely. E-GraphSAGE, originally a supervised edge classifier, is trained here with self-supervised link prediction like the other NIDSs. The header of each config (e.g. `config/kairos.yml`) describes the system and its differences with the original implementation. A config only holds the args that differ from those it includes with `_include_yml`: another system, `config/default.yml` (the default values of the methods) or `config/base.yml` (the args set by every system).
+All systems are self-supervised and trained on benign data only. PIDSs flag the entities (processes, files, netflows) whose activity deviates from what they learned; NIDSs flag the authentications or flows that their model finds unlikely. E-GraphSAGE, originally a supervised edge classifier, is trained here with self-supervised link prediction like the other NIDSs. The header of each config (e.g. `config/kairos.yml`) describes the system and its differences with the original implementation. A config only holds the args that differ from those it includes with `_include_yml`: `config/default.yml`, which holds the default value of every arg, or another system.
 
 ## Components at a glance
 

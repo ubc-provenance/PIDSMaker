@@ -1,6 +1,13 @@
-_include_yml: base
+# Default values of the args. Every system includes this file with `_include_yml`, directly or
+# through another system, and only holds the args that differ.
 
 construction:
+  used_method: default
+  use_all_files: True
+  mimicry_edge_num: 0
+  time_window_size: 15.0
+  use_hashed_label: False
+  fuse_edge: True
   consistent_edge_types: False
   # Edge attribute used as edge type: `operation` (default event type) or a categorical
   # edge attribute of the dataset schema (e.g. `logon_type` for LANL)
@@ -8,10 +15,16 @@ construction:
   operations: default
   drop_noise_events: True
   benign_training: True
+  multi_dataset: none
   node_label_features:
+    subject: type, path, cmd_line
+    file: type, path
+    netflow: type, remote_ip, remote_port
     host: name
-  # Args of the cleaning methods (see docs/docs/reference/cleaning.md)
+  # Cleaning of the raw data before building the graphs (see docs/docs/reference/cleaning.md).
+  # `none` builds the graphs of the original systems.
   cleaning:
+    used_methods: none
     normalize_labels:
       collapse_whitespace: True
       collapse_slashes: True
@@ -22,6 +35,7 @@ construction:
     remove_noisy_netflows:
       ip_categories: multicast, broadcast
 transformation:
+  used_methods: none
   synthetic_attack_naive:
     num_attacks: 1
     num_malicious_process: 5
@@ -74,7 +88,7 @@ featurization:
     use_pretrained_fb_model: False
   flash:
     min_count: 1
-    workers: 1
+    workers: 1 # several workers make word2vec training non-deterministic
   graph2vec:  # ProGrapher
     wl_iterations: 4  # depth d of the WL kernel: 4 on large graphs (CADETS, THEIA), 3 on small ones (CLEARSCOPE)
     negative: 15
@@ -104,11 +118,12 @@ featurization:
       substitutions: none
 feat_inference:
   edge_attributes: all
+  to_remove: True
 
 training:
   # ThreaTrace (`used_method: threatrace` and `threshold_method: threatrace`)
   threatrace:
-    ratio_threshold: 1.5
+    ratio_threshold: 1.5  # `thre` of CADETS and THEIA in the original
     max_submodels: 100
     max_retrain_epochs: 149
     retrain_loss_threshold: 1.0
@@ -217,7 +232,7 @@ training:
       node_mlp:
         architecture_str: none
     reconstruct_node_features:
-      loss: MSE
+      loss: MSE # NodLink: MSE_sum originally but too large loss
       decoder: node_mlp
       node_mlp:
         architecture_str: none
@@ -271,6 +286,7 @@ training:
             src_dst_projection_coef: 1
 
 evaluation:
+  best_model_selection: best_adp
   save_figures: True
   evaluate_selected_epoch_only: False
   host_two_stage_evaluation:
@@ -279,6 +295,7 @@ evaluation:
     root_attack_nodes: ""
     test_end: ""
   node_evaluation:
+    threshold_method: max_val_loss
     max_val_loss:
       alpha: 1.0
     use_dst_node_loss: True

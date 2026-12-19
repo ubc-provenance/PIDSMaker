@@ -16,7 +16,7 @@
 # - each level of a path or IP is a hashed token, as in the paper (the code hashes the characters of
 #   the concatenated levels), the vectors are L2-normalized, and the node type is a one-hot feature.
 
-_include_yml: base
+_include_yml: default
 
 construction:
   node_label_features:
@@ -30,8 +30,6 @@ featurization:
   used_method: hierarchical_hashing
   tokenization:
     used_method: hierarchical
-    hierarchical:
-      substitutions: none
 
 batching:
   compact_node_ids: True
@@ -70,39 +68,21 @@ training:
     dropout: 0.0
     used_methods: graph_attention,tgn
     graph_attention:
-      activation: relu
-      num_heads: 8
-      concat: True
-      flow: source_to_target
-      num_layers: 2
       final_activation: True
     tgn:
-      tgn_memory_dim: 100
-      tgn_time_dim: 100
       use_node_feats_in_gnn: False
       use_memory: True
-      use_time_order_encoding: False
-      project_src_dst: True
   decoder:
     used_methods: predict_edge_type
     predict_edge_type:
       balanced_loss: False
-      use_triplet_types: False
       edge_type_in_msg: True
-      decoder: edge_mlp
       edge_mlp:
         architecture_str: linear(2) | dropout(0.5) | tanh | linear(0.25) | dropout(0.5) | tanh | linear(0.25) | dropout(0.5) | tanh
-        src_dst_projection_coef: 2
 
 evaluation:
   viz_malicious_nodes: False
   ground_truth_version: orthrus
   used_method: node_evaluation
   node_evaluation:
-    use_dst_node_loss: True
     use_kmeans: False
-  queue_evaluation:
-    queue_threshold: 20
-    used_method: kairos_idf_queue
-    kairos_idf_queue:
-      include_test_set_in_IDF: True

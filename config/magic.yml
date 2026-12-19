@@ -1,4 +1,4 @@
-_include_yml: base
+_include_yml: default
 
 construction:
   node_label_features:
@@ -39,12 +39,6 @@ training:
   encoder:
     dropout: 0.0
     used_methods: magic_gat
-    magic_gat:
-      num_layers: 3
-      num_heads: 4
-      negative_slope: 0.2
-      alpha_l: 3.0
-      activation: prelu
   decoder:
     used_methods: reconstruct_masked_features,predict_masked_struct
     reconstruct_masked_features:
@@ -70,7 +64,7 @@ evaluation:
   used_method: node_evaluation
   node_evaluation:
     threshold_method: magic # can't use anything else here
-    use_dst_node_loss: True
+    use_kmeans: False
     magic_knn_k: 10 # k-NN on the benign training embeddings, as in MAGIC
     magic_max_reference_size: 0 # 0: all the training node embeddings
     magic_embedding: concat # all encoder layers, as in the paper (the code scores the last one)

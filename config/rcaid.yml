@@ -1,4 +1,4 @@
-_include_yml: base
+_include_yml: default
 
 construction:
   node_label_features:
@@ -23,13 +23,8 @@ featurization:
   used_method: doc2vec
   tokenization:
     used_method: nltk
-    nltk:
-      type_aware: True
-      substitutions: none
   doc2vec:
-    include_neighbors: False
     truncate_process_name: True
-    alpha: 0.025
     workers: 1
 
 batching:
@@ -57,9 +52,6 @@ training:
   encoder:
     dropout: 0.5
     used_methods: rcaid_gat
-    rcaid_gat:
-      num_layers: 2
-      num_heads: 1
   decoder:
     used_methods: predict_process_tag
     predict_process_tag:

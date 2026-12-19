@@ -1,6 +1,5 @@
 """The configs of config/ only hold the args that differ from those they include (`_include_yml`):
-the args shared by all the systems are in base.yml, the default values of the methods in
-default.yml."""
+default.yml, which holds the default value of every arg, or another system."""
 
 import os
 

@@ -1,4 +1,4 @@
-_include_yml: base
+_include_yml: default
 
 featurization:
   used_method: only_type
@@ -28,23 +28,13 @@ training:
   node_hid_dim: 32
   node_out_dim: 3
   grad_accumulation: 1
-  threatrace:
-    ratio_threshold: 1.5  # `thre` of CADETS and THEIA in the original
-    max_submodels: 100
-    max_retrain_epochs: 149
-    retrain_loss_threshold: 1.0
-    max_rounds_without_progress: 3
   encoder:
     dropout: 0.5
     used_methods: sage
-    sage:
-      activation: relu
-      num_layers: 2
   decoder:
     used_methods: predict_node_type
     predict_node_type:
       decoder: none
-      balanced_loss: False
 
 evaluation:
   viz_malicious_nodes: False

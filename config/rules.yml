@@ -1,6 +1,6 @@
 # Rule-based detection: no model is trained, see docs/docs/features/rules.md
 
-_include_yml: base
+_include_yml: default
 
 construction:
   fuse_edge: False  # rules need all the events, e.g. a file written again after its process got a tag
@@ -27,5 +27,4 @@ evaluation:
   used_method: node_evaluation
   node_evaluation:
     threshold_method: fixed_zero  # every alert is a detection
-    use_dst_node_loss: True
     use_kmeans: False

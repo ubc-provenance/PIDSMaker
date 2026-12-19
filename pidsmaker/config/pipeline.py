@@ -397,7 +397,7 @@ UNHASHED_DEFAULT_ARGS = {
         "host_two_stage_evaluation": {"alpha": 3, "beta": 350, "root_attack_nodes": "", "test_end": ""},
     },
     "training": {
-        # Defaults of default.yml (configs that don't include it leave them unset)
+        # Encoders and objectives
         "encoder.gcn": {"activation": "relu", "num_layers": 2},
         "encoder.node_id_embedding": {"dim": 32, "all_nodes": False},
         "encoder.snapshot_gru": {"hidden_dim": 0, "dropout": 0.0},

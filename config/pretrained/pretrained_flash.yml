@@ -1,4 +1,4 @@
-_include_yml: [default, flash, pretrained]
+_include_yml: [flash, pretrained]
 
 training:
   lr: 0.0001

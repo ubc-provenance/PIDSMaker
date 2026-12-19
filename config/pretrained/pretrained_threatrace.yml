@@ -1,4 +1,4 @@
-_include_yml: [default, threatrace, pretrained]
+_include_yml: [threatrace, pretrained]
 
 training:
   lr: 0.0001

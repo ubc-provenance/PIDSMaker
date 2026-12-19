@@ -1,4 +1,4 @@
-_include_yml: base
+_include_yml: default
 
 construction:
   node_label_features:
@@ -15,11 +15,7 @@ featurization:
     used_method: nltk
     nltk:
       type_aware: False
-      substitutions: none
   seed: 0
-  flash:
-    min_count: 1
-    workers: 1 # several workers make word2vec training non-deterministic
 
 batching:
   save_on_disk: False
@@ -46,16 +42,12 @@ training:
   encoder:
     dropout: 0.5
     used_methods: sage
-    sage:
-      activation: relu
-      num_layers: 2
   decoder:
     used_methods: predict_node_type
     predict_node_type:
       decoder: none
       balanced_loss: True
       flash_snapshots: True
-      flash_drop_conf: 0.9
 
 evaluation:
   viz_malicious_nodes: False
@@ -63,5 +55,4 @@ evaluation:
   used_method: node_evaluation
   node_evaluation:
     threshold_method: flash
-    use_dst_node_loss: True
     use_kmeans: False
