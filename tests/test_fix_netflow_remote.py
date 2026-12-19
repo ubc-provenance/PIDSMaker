@@ -122,6 +122,28 @@ def test_fix_from_json(tmp_path, kind):
     check_fixed(out, original)
 
 
+def test_files_without_final_newline_in_a_tar(tmp_path):
+    """In a .tar.gz, a log that does not end with a newline runs into the next one: the netflow
+    on its last line is read too."""
+    original = str(tmp_path / "v1")
+    write_dataset(original)
+    lines = json_lines("cdm18", unions=False).splitlines()  # netflow, event, netflow, ...
+    first = "\n".join(lines[:3])  # ends with the second netflow, without newline
+    second = "\n".join(lines[3:]) + "\n"
+    tar_path = tmp_path / "ta1-trace-e3-official.json.tar.gz"
+    with tarfile.open(tar_path, "w:gz") as t:
+        for name, text in (("x.json", first), ("x.json.1", second)):
+            data = text.encode()
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+    out = str(tmp_path / "v2")
+    assert fix.main(["--dataset_dir", original, "--raw", str(tar_path), "--out", out, "--workers", "1"]) == 0
+    check_fixed(out, original)
+    two = b'{"datum":{"a":1}}{"datum":{"b":2}}\n'
+    assert list(fix.json_records(two)) == [{"datum": {"a": 1}}, {"datum": {"b": 2}}]
+
+
 def test_fix_from_json_with_unions(tmp_path):
     original = str(tmp_path / "v1")
     write_dataset(original)

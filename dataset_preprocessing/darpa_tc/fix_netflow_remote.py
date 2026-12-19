@@ -122,15 +122,37 @@ def add_record(flows, uuid, values):
         records.append(values)
 
 
+_DECODER = json.JSONDecoder()
+
+
+def json_records(line):
+    """The JSON records of a line of a log. A line can hold several records: in a .tar.gz, a
+    file that does not end with a newline runs into the next one (TRACE_E3)."""
+    try:
+        yield json.loads(line)
+        return
+    except json.JSONDecodeError:
+        pass
+    text = line.decode("utf-8") if isinstance(line, bytes) else line
+    pos = 0
+    while True:
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+        if pos == len(text):
+            return
+        record, pos = _DECODER.raw_decode(text, pos)
+        yield record
+
+
 def read_json_log(path):
     """{uuid: [values, ...]} of the netflows of a JSON log, and the number of records read."""
     flows, n = {}, 0
     for line in _json_lines(path):
-        datum = json.loads(line)["datum"]
-        for key, record in datum.items():
-            if key.endswith(".NetFlowObject"):
-                add_record(flows, *netflow_values(record))
-                n += 1
+        for record in json_records(line):
+            for key, value in record.get("datum", {}).items():
+                if key.endswith(".NetFlowObject"):
+                    add_record(flows, *netflow_values(value))
+                    n += 1
     return flows, n
 
 
