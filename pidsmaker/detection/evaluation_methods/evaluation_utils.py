@@ -1081,25 +1081,6 @@ def compute_discrimination_tp(pred_scores, nodes, node2attacks, y_truth, k=10):
     return att2tp
 
 
-def compute_tp_per_attack_thr(pred_scores, nodes, node2attacks, y_truth, thr):
-    pred_scores = np.array(pred_scores).astype(float)
-    y_truth = np.array(y_truth)
-
-    pred_scores /= pred_scores.max() + 1e-6
-    att2tp = defaultdict(int)
-
-    for att in set.union(*list(node2attacks.values())):
-        att2tp[f"tp_att_{att}"] = 0
-
-    for node, score in zip(nodes, pred_scores):
-        if node in node2attacks:
-            for attack in node2attacks[node]:
-                if score > thr:
-                    att2tp[f"tp_att_{attack}"] += 1
-
-    return att2tp
-
-
 def get_detected_tps(scores, src_dst_t_type, edge2attack, y_truth, cfg):
     """
     Maps each attack to edges that are true positives based on scores.

@@ -453,6 +453,16 @@ class TestEvaluationFigures:
         assert os.path.exists(os.path.join(cfg.evaluation._precision_recall_dir, figure))
 
 
+class TestNodeEvaluation:
+    def test_tp_per_attack(self, dataset, device):
+        cfg = prepare_cfg("tests", dataset, device=device, custom_args=[("evaluation.used_method", "node_evaluation")])
+        main.main(cfg)
+        stats_file = os.path.join(cfg.evaluation._precision_recall_dir, "stats_model_epoch_0.pth")
+        stats = torch.load(stats_file, weights_only=False)
+        # The test dataset has a single attack, which has all the true positives
+        assert stats["tp_att_0"] == stats["tp"] > 0
+
+
 class TestPretrainedEncoders:
     # Pretraining runs on the test dataset with a small budget, so no pretrained weights are needed.
     # The language models downloaded from HuggingFace (gpt2_pretrained, llama3_pretrained,
