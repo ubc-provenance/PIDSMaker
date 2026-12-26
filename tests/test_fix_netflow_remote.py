@@ -10,15 +10,16 @@ import tarfile
 
 import pytest
 
-from pidsmaker.config.pipeline import ROOT_PROJECT_PATH
-
 pytestmark = pytest.mark.no_database
 
 duckdb = pytest.importorskip("duckdb")
 
+# The tool is in the repository, not in the package: CI tests an installed wheel, whose
+# ROOT_PROJECT_PATH (pidsmaker/resources/) has no dataset_preprocessing/
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location(
     "fix_netflow_remote",
-    os.path.join(ROOT_PROJECT_PATH, "dataset_preprocessing", "darpa_tc", "fix_netflow_remote.py"),
+    os.path.join(REPO, "dataset_preprocessing", "darpa_tc", "fix_netflow_remote.py"),
 )
 fix = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fix)
