@@ -31,7 +31,11 @@ metric: adp_score
 tiebreak: discrimination
 run_n_times: 5                  # each config 5 times, ranked by adp_score_mean
 costs: leaderboard_costs.json   # hours per job of the previous runs, to balance --shard
-version: 1                      # v1 of the leaderboard: docs data, Hugging Face folder and W&B tag v1
+version: 2                      # docs data, Hugging Face folder and W&B tag v2 (v1: --version 1)
+# v2 (December 2026): the jobs of CLEARSCOPE_E3 and CLEARSCOPE_E5 again, on version 2 of these
+# datasets (the remote address and port of their netflows fixed, see the docs: Versions of the
+# datasets), with the code of v1; the jobs of the other datasets are those of v1:
+#   pidsmaker benchmark run leaderboard --datasets CLEARSCOPE_E3,CLEARSCOPE_E5 --out bench_v2/ ...
 
 systems:
   # The fastest first (sweep times of the previous runs), so that most results come early.

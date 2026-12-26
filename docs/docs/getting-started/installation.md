@@ -88,6 +88,22 @@ You can also skip this step: a run downloads its dataset the first time it needs
 - Downloading again resumes interrupted downloads and skips complete datasets (`--force` downloads them again). All options are in the [command line reference](../reference/cli.md#downloading-datasets).
 - PIDSMaker 4.x read its datasets from a Postgres server, with Docker: it stays available at the tag [`4.0.0`](https://github.com/ubc-provenance/PIDSMaker/releases/tag/4.0.0). To build the datasets yourself, see [Building datasets from scratch](from-scratch.md).
 
+### Versions of the datasets
+
+The datasets are versioned: version 2 (December 2026) fixes `CLEARSCOPE_E3`, `CLEARSCOPE_E5` and `TRACE_E3`. In version 1, the remote address and port of their netflows (`dst_addr` and `dst_port` of `netflow_node_table`) were the first two characters of the UUID of each netflow instead (e.g. `0` and `0` for every netflow of ClearScope), a bug of the scripts that built the databases they were exported from ([orthrus#24](https://github.com/ubc-provenance/orthrus/issues/24)). Version 2 reads them from the raw DARPA logs, and changes nothing else: same rows, same order, same events. The other datasets are the same in both versions. Systems that use the addresses of netflows in their features (most of them) give other results on these three datasets: the [leaderboard](../guide/leaderboard.md) has a version 2 for them.
+
+`pidsmaker download` downloads the latest version. A copy of an older version is updated by the next run (only the changed files are downloaded), or stops the run with `PIDSMAKER_AUTO_DOWNLOAD=0`.
+
+To keep using version 1, e.g. to reproduce published results, download it with `--version`:
+
+```shell
+pidsmaker download CLEARSCOPE_E3 --version 1   # the files of version 1, kept by runs
+pidsmaker download CLEARSCOPE_E3               # back to the latest version
+pidsmaker download --list                      # the version of each downloaded dataset
+```
+
+A dataset downloaded with `--version` is pinned: runs use it as it is. Graphs built from different versions of a dataset are kept apart in the artifacts, so you can switch between them. In the Hugging Face repository, each version is a tag (`v1`, `v2`): from Python, `huggingface_hub.snapshot_download("pidsmaker/datasets", repo_type="dataset", revision="v1", allow_patterns=["clearscope_e3/*"])`.
+
 <span id="6-log-in-to-weights-biases"></span>
 
 ## 3. Log in to Weights & Biases

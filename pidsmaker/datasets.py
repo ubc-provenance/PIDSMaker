@@ -13,6 +13,12 @@ repository of Hugging Face with one folder per database (`<database>/manifest.js
 `<database>/<table>/part-*.parquet`): $PIDSMAKER_HF_REPO, else `pidsmaker/datasets`.
 A run downloads its dataset when it first opens it (`init_database_connection`), if it is
 missing, unless $PIDSMAKER_AUTO_DOWNLOAD is `0`.
+
+Versions: each release of the repository is a tag `v<N>` (`RELEASES`), and the manifest of a
+dataset changed by release N has `"version": N` (none: version 1). `pidsmaker download X
+--version N` downloads a dataset as it was in release N, and pins it: runs use it as it is. A
+copy of an older version that is not pinned is updated by the next run (only its changed files
+are downloaded), or stops the run when $PIDSMAKER_AUTO_DOWNLOAD is `0`.
 """
 
 import argparse
@@ -49,8 +55,90 @@ DATABASE_SIZES_GB = {
 }
 
 
+# Releases of the datasets: each is the tag `v<N>` of the repository
+RELEASES = {
+    1: "First release (November 2026)",
+    2: "CLEARSCOPE_E3, CLEARSCOPE_E5 and TRACE_E3: the remote address and port of their netflows "
+    "(dst_addr, dst_port of netflow_node_table), which were the first two characters of the "
+    "UUID of each netflow in version 1 (December 2026)",
+}
+LATEST_RELEASE = max(RELEASES)
+# Releases that changed the files of a dataset (all the others are as in release 1)
+CHANGED_IN = {"clearscope_e3": [2], "clearscope_e5": [2], "trace_e3": [2]}
+# Written in the folder of a dataset downloaded with `--version N`: its release, kept by runs
+PIN_FILE = ".pinned_version"
+
+
 def hf_repo():
     return os.environ.get("PIDSMAKER_HF_REPO") or DEFAULT_HF_REPO
+
+
+def release_tag(release):
+    return f"v{release}"
+
+
+def dataset_version(database, release=None):
+    """Version of a dataset in a release (default: the latest): the last release that changed
+    its files, or 1."""
+    release = LATEST_RELEASE if release is None else release
+    return max([1] + [r for r in CHANGED_IN.get(database, []) if r <= release])
+
+
+def check_release(release):
+    if release not in RELEASES:
+        raise ValueError(
+            f"No version {release} of the datasets (versions: {', '.join(map(str, RELEASES))})"
+        )
+
+
+def _manifest(database, datasets_dir=None):
+    path = os.path.join(get_datasets_dir(datasets_dir), database, "manifest.json")
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def local_version(database, datasets_dir=None):
+    """Version of the downloaded copy of a dataset: the `version` of its manifest, 1 for a copy
+    of the first release (exported from the databases of PIDSMaker: `"source": "postgres"`);
+    None when it is missing or built with the preprocessing scripts."""
+    manifest = _manifest(database, datasets_dir)
+    if manifest is None:
+        return None
+    if "version" in manifest:
+        return int(manifest["version"])
+    return 1 if manifest.get("source") == "postgres" else None
+
+
+def pinned_release(database, datasets_dir=None):
+    """The release of a dataset downloaded with `--version`, or None."""
+    path = os.path.join(get_datasets_dir(datasets_dir), database, PIN_FILE)
+    try:
+        with open(path) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def expected_version(database, datasets_dir=None):
+    """Version of a dataset that runs use: that of its pinned release, else the latest."""
+    return dataset_version(database, pinned_release(database, datasets_dir))
+
+
+def outdated(database, datasets_dir=None):
+    """True when the downloaded copy of a dataset is older than the version runs use."""
+    local = local_version(database, datasets_dir)
+    return local is not None and local < expected_version(database, datasets_dir)
+
+
+def run_dataset_version(cfg):
+    """Version of the dataset that the run of `cfg` uses (see `expected_version`): part of the
+    hash of its graphs when > 1, so that graphs built from another version are not reused."""
+    from pidsmaker.utils.database import database_name
+
+    return expected_version(database_name(cfg), getattr(cfg.database, "datasets_dir", None))
 
 
 def get_datasets_dir(datasets_dir=None):
@@ -102,15 +190,26 @@ def is_downloaded(name, datasets_dir=None):
     return not missing_files(resolve_database(name), datasets_dir)
 
 
-def download(*names, datasets_dir=None, repo_id=None, revision=None, force=False, quiet=False):
+def download(
+    *names, datasets_dir=None, repo_id=None, revision=None, version=None, force=False, quiet=False
+):
     """Downloads datasets (names of datasets or databases, or "all", the datasets of the
     repository) and returns their folders.
+
+    `version`: the release of the datasets (the tag v<version> of the repository), pinned in
+    their folders so that runs keep it; default: the latest, which replaces older and pinned
+    copies. `revision` (a branch, tag or commit) bypasses versions.
 
     Datasets already downloaded are skipped, unless `force`. Interrupted downloads resume.
     `quiet` hides the messages of each dataset (the progress bar of the download remains)."""
 
     if len(names) == 1 and isinstance(names[0], (list, tuple)):
         names = tuple(names[0])
+    if version is not None:
+        if revision is not None:
+            raise ValueError("Give a version or a revision, not both")
+        check_release(version)
+        revision = release_tag(version)
     repo_id = repo_id or hf_repo()
     if any(n.lower() == "all" for n in names):
         names = repo_databases(repo_id, revision)
@@ -121,14 +220,27 @@ def download(*names, datasets_dir=None, repo_id=None, revision=None, force=False
     for database in databases:
         dataset_dir = os.path.join(datasets_dir, database)
         dirs.append(dataset_dir)
-        if not force and not missing_files(database, datasets_dir):
+        local = local_version(database, datasets_dir)
+        wanted = dataset_version(database, version)
+        # A copy of another version is replaced (only its files that differ are downloaded), and
+        # with an explicit version, also a copy built with the preprocessing scripts
+        if version is not None:
+            other_version = local != wanted
+        elif revision is None:
+            other_version = local is not None and local != wanted
+        else:
+            other_version = False
+        if not force and not other_version and not missing_files(database, datasets_dir):
+            _pin(dataset_dir, version, revision)
             if not quiet:
-                print(f"{database}: already downloaded in {dataset_dir}", flush=True)
+                print(f"{database}: already downloaded in {dataset_dir}{_version_text(database, datasets_dir)}", flush=True)
             continue
         size = DATABASE_SIZES_GB.get(database)
         size = f" ({size:g} GB)" if size is not None else ""
         if not quiet:
-            print(f"{database}: downloading{size} from {repo_id} to {dataset_dir}", flush=True)
+            what = f"version {wanted}" if revision is None or version is not None else revision
+            replaces = f", replaces version {local}" if other_version and local else ""
+            print(f"{database}: downloading {what}{size}{replaces} from {repo_id} to {dataset_dir}", flush=True)
         os.makedirs(datasets_dir, exist_ok=True)
         _snapshot_download(database, datasets_dir, repo_id, revision, force)
         missing = missing_files(database, datasets_dir)
@@ -139,7 +251,27 @@ def download(*names, datasets_dir=None, repo_id=None, revision=None, force=False
                 f"{database}: {len(missing)} files are missing after the download from "
                 f"{repo_id}, e.g. {missing[0]}"
             )
+        _pin(dataset_dir, version, revision)
     return dirs
+
+
+def _pin(dataset_dir, version, revision):
+    """Pins a dataset downloaded with a version; a download of the latest one removes the pin
+    (a download from another revision leaves it as is)."""
+    path = os.path.join(dataset_dir, PIN_FILE)
+    if version is not None:
+        with open(path, "w") as f:
+            f.write(f"{version}\n")
+    elif revision is None and os.path.exists(path):
+        os.remove(path)
+
+
+def _version_text(database, datasets_dir):
+    local = local_version(database, datasets_dir)
+    if local is None:
+        return ""
+    pinned = pinned_release(database, datasets_dir)
+    return f" (version {local}{f', pinned with --version {pinned}' if pinned else ''})"
 
 
 def _snapshot_download(database, datasets_dir, repo_id, revision, force):
@@ -233,34 +365,62 @@ def _snapshot_download(database, datasets_dir, repo_id, revision, force):
 
 
 def ensure_downloaded(cfg):
-    """Downloads the dataset of `cfg` if it is missing, unless $PIDSMAKER_AUTO_DOWNLOAD is 0.
+    """Downloads the dataset of `cfg` if it is missing, or updates it if it is older than the
+    version runs use (`outdated`), unless $PIDSMAKER_AUTO_DOWNLOAD is 0 (then raises an error).
     Processes that download it at the same time wait for each other (file locks of
     huggingface_hub)."""
     from pidsmaker.utils.database import database_name
 
     database = database_name(cfg)
     datasets_dir = get_datasets_dir(getattr(cfg.database, "datasets_dir", None))
-    if not missing_files(database, datasets_dir):
+    missing = bool(missing_files(database, datasets_dir))
+    old = not missing and outdated(database, datasets_dir)
+    if not missing and not old:
         return
+    pinned = pinned_release(database, datasets_dir)
+    version = expected_version(database, datasets_dir)
     if os.environ.get("PIDSMAKER_AUTO_DOWNLOAD", "1") == "0":
-        raise FileNotFoundError(
-            f"Dataset {database} not found in {datasets_dir}: download it with "
-            f"`pidsmaker download {cfg.dataset.name} --datasets_dir {datasets_dir}`"
+        if missing:
+            raise FileNotFoundError(
+                f"Dataset {database} not found in {datasets_dir}: download it with "
+                f"`pidsmaker download {cfg.dataset.name} --datasets_dir {datasets_dir}`"
+            )
+        local = local_version(database, datasets_dir)
+        raise RuntimeError(
+            f"Dataset {database} in {datasets_dir} is version {local}, and the latest is version "
+            f"{version} ({RELEASES[version]}). Update it with `pidsmaker download "
+            f"{cfg.dataset.name} --datasets_dir {datasets_dir}`, or keep version {local} with "
+            f"`pidsmaker download {cfg.dataset.name} --version {local} --datasets_dir {datasets_dir}`"
         )
     from pidsmaker.utils import console
 
     size = DATABASE_SIZES_GB.get(database)
     size = f" ({size:g} GB)" if size is not None else ""
-    console.log(
-        console.style(f"{console.DOWN} Downloading the dataset {database}{size}", "bold")
-        + console.style(f"  from huggingface.co/datasets/{hf_repo()}", "dim")
-    )
+    if old:
+        local = local_version(database, datasets_dir)
+        console.log(
+            console.style(
+                f"{console.DOWN} Updating the dataset {database} from version {local} to {version}",
+                "bold",
+            )
+            + console.style(
+                f"  {RELEASES[version]}. Only its changed files are downloaded. To keep version "
+                f"{local}: pidsmaker download {cfg.dataset.name} --version {local}",
+                "dim",
+            )
+        )
+    else:
+        console.log(
+            console.style(f"{console.DOWN} Downloading the dataset {database}{size}", "bold")
+            + console.style(f"  from huggingface.co/datasets/{hf_repo()}", "dim")
+        )
     start = time.time()
-    download(database, datasets_dir=datasets_dir, quiet=True)
+    download(database, datasets_dir=datasets_dir, version=pinned, quiet=True)
     console.log(
         console.style(f"{console.CHECK} Downloaded {database}", "green")
         + console.style(
-            f"  in {console.format_duration(time.time() - start)} to "
+            f"  version {local_version(database, datasets_dir) or 1}, in "
+            f"{console.format_duration(time.time() - start)} to "
             f"{os.path.join(datasets_dir, database)}",
             "dim",
         )
@@ -270,13 +430,20 @@ def ensure_downloaded(cfg):
 def list_datasets(datasets_dir=None):
     datasets_dir = get_datasets_dir(datasets_dir)
     print(f"Datasets in {datasets_dir} (Hugging Face repository: {hf_repo()})\n")
-    print(f"{'Dataset':20s} {'Database':20s} {'Size (GB)':>10s}  Downloaded")
+    print(f"{'Dataset':20s} {'Database':20s} {'Size (GB)':>10s}  {'Version':8s}  Downloaded")
     for dataset, config in DATASET_DEFAULT_CONFIG.items():
         database = config["database"]
         size = DATABASE_SIZES_GB.get(database)
         size = f"{size:g}" if size is not None else "?"
-        done = "yes" if not missing_files(database, datasets_dir) else ""
-        print(f"{dataset:20s} {database:20s} {size:>10s}  {done}")
+        done = ""
+        if not missing_files(database, datasets_dir):
+            done = "yes" + _version_text(database, datasets_dir)
+            if outdated(database, datasets_dir):
+                done += ", outdated: a run updates it"
+        print(f"{dataset:20s} {database:20s} {size:>10s}  {dataset_version(database):<8d}  {done}")
+    print("\nVersions of the datasets (pidsmaker download DATASET --version N):")
+    for release, text in RELEASES.items():
+        print(f"  {release}: {text}")
 
 
 def cli(argv=None):
@@ -299,7 +466,16 @@ def cli(argv=None):
         default=None,
         help=f"Hugging Face dataset repository. Default: $PIDSMAKER_HF_REPO, else {DEFAULT_HF_REPO}",
     )
-    parser.add_argument("--revision", default=None, help="Branch, tag or commit of the repository")
+    parser.add_argument(
+        "--version",
+        type=int,
+        default=None,
+        help="Version of the datasets (1: the first release; see --list), kept by runs. "
+        f"Default: the latest ({LATEST_RELEASE})",
+    )
+    parser.add_argument(
+        "--revision", default=None, help="Branch, tag or commit of the repository (advanced)"
+    )
     parser.add_argument("--force", action="store_true", help="Downloads again, even if present")
     args = parser.parse_args(argv)
 
@@ -315,6 +491,7 @@ def cli(argv=None):
             datasets_dir=args.datasets_dir,
             repo_id=args.repo,
             revision=args.revision,
+            version=args.version,
             force=args.force,
         )
     except ValueError as e:

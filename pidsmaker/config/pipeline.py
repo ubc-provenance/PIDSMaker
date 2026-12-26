@@ -617,6 +617,13 @@ def set_task_paths(cfg, subtask_concat_value=None):
 
         if task == "construction":  # to restart from beginning if train dates are changed
             restart_values += cfg.dataset.train_dates
+            # The version of the dataset when its files changed since the first release, so that
+            # graphs built from another version are not reused (none for version 1: same hashes)
+            from pidsmaker.datasets import run_dataset_version
+
+            dataset_version = run_dataset_version(cfg)
+            if dataset_version > 1:
+                restart_values += [f"dataset_version={dataset_version}"]
             if (
                 cfg._restart_from_scratch
             ):  # to start from a brand new folder, we generate a random id to add to the hash

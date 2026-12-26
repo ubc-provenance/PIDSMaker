@@ -147,7 +147,7 @@ def test_shipped_specs_load():
     spec = load_spec("leaderboard")
     assert len(spec["systems"]) == 18 and len(spec["datasets"]) == 9
     assert spec["systems"]["argus"]["args"] == ["--batching.edge_features=edge_type"]
-    assert spec["version"] == 1
+    assert spec["version"] == 2  # v2: the ClearScope jobs on version 2 of their datasets
     assert load_spec("example")["systems"]
 
 

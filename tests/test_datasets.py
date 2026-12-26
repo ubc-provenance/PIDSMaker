@@ -175,3 +175,202 @@ def test_resources_found():
     """config/ and ground_truth/ are found, from the repository or the installed wheel."""
     assert os.path.isfile(os.path.join(ROOT_PROJECT_PATH, "config", "orthrus.yml"))
     assert os.path.isdir(os.path.join(ROOT_PROJECT_PATH, "ground_truth", "orthrus", "E3-CADETS"))
+
+
+# --------------------------------------------------------------------------------------------
+# Versions
+
+
+def write_versioned_dataset(dataset_dir, version):
+    """clearscope_e3 as in release 1 (manifest without version, exported from postgres) or 2."""
+    os.makedirs(os.path.join(dataset_dir, "netflow_node_table"))
+    os.makedirs(os.path.join(dataset_dir, "event_table"))
+    with open(os.path.join(dataset_dir, "netflow_node_table", "part-00000.parquet"), "w") as f:
+        f.write(f"netflows v{version}")
+    with open(os.path.join(dataset_dir, "event_table", "part-00000.parquet"), "w") as f:
+        f.write("events")
+    manifest = {
+        "source": "postgres",
+        "tables": {t: {"files": ["part-00000.parquet"]} for t in ["netflow_node_table", "event_table"]},
+    }
+    if version > 1:
+        manifest["version"] = version
+    with open(os.path.join(dataset_dir, "manifest.json"), "w") as f:
+        json.dump(manifest, f)
+
+
+@pytest.fixture
+def versioned_hub(tmp_path, monkeypatch):
+    """A repository whose tag v1 has clearscope_e3 in version 1, and whose main (and tag v2) has
+    it in version 2 (cadets_e3 is the same in both)."""
+    repos = {}
+    for rev, version in [("v1", 1), ("v2", 2), (None, 2)]:
+        repo = tmp_path / f"repo_{rev}"
+        write_versioned_dataset(str(repo / "clearscope_e3"), version)
+        write_fake_dataset(str(repo / "cadets_e3"))
+        repos[rev] = repo
+    calls = []
+
+    def snapshot_download(repo_id, repo_type, revision, allow_patterns, local_dir, force_download):
+        calls.append({"revision": revision, "patterns": allow_patterns})
+        repo = repos[revision]
+        for root, _, files in os.walk(repo):
+            for f in files:
+                rel = os.path.relpath(os.path.join(root, f), repo)
+                if any(fnmatch.fnmatch(rel, p) for p in allow_patterns):
+                    os.makedirs(os.path.join(local_dir, os.path.dirname(rel)), exist_ok=True)
+                    shutil.copy(os.path.join(root, f), os.path.join(local_dir, rel))
+        return local_dir
+
+    import huggingface_hub
+
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", snapshot_download)
+    monkeypatch.delenv("PIDSMAKER_HF_REPO", raising=False)
+    monkeypatch.delenv("PIDSMAKER_AUTO_DOWNLOAD", raising=False)
+    # The database of CLEARSCOPE_E3, which the tests replace with the sample (conftest.py)
+    config = datasets.DATASET_DEFAULT_CONFIG["CLEARSCOPE_E3"]
+    monkeypatch.setitem(config, "database", "clearscope_e3")
+    monkeypatch.setitem(config, "database_all_file", "clearscope_e3")
+    return {"calls": calls, "dir": str(tmp_path / "datasets")}
+
+
+def netflows(datasets_dir):
+    with open(os.path.join(datasets_dir, "clearscope_e3", "netflow_node_table", "part-00000.parquet")) as f:
+        return f.read()
+
+
+def test_dataset_versions():
+    assert datasets.LATEST_RELEASE == max(datasets.RELEASES)
+    assert datasets.dataset_version("clearscope_e3") == 2
+    assert datasets.dataset_version("clearscope_e3", 1) == 1
+    assert datasets.dataset_version("trace_e3") == datasets.dataset_version("clearscope_e5") == 2
+    assert datasets.dataset_version("cadets_e3") == datasets.dataset_version("cadets_e3", 1) == 1
+    for database, releases in datasets.CHANGED_IN.items():
+        assert database in datasets.DATABASE_SIZES_GB
+        assert set(releases) <= set(datasets.RELEASES)
+
+
+def test_download_version(versioned_hub):
+    d = versioned_hub["dir"]
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d)
+    assert versioned_hub["calls"][-1]["revision"] is None
+    assert datasets.local_version("clearscope_e3", d) == 2 and netflows(d) == "netflows v2"
+    assert datasets.pinned_release("clearscope_e3", d) is None
+
+    # An older version: the tag of its release, pinned
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d, version=1)
+    assert versioned_hub["calls"][-1]["revision"] == "v1"
+    assert datasets.local_version("clearscope_e3", d) == 1 and netflows(d) == "netflows v1"
+    assert datasets.pinned_release("clearscope_e3", d) == 1
+    assert not datasets.outdated("clearscope_e3", d)
+    n = len(versioned_hub["calls"])
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d, version=1)  # already there
+    assert len(versioned_hub["calls"]) == n
+
+    # The latest version replaces it, and removes the pin
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d)
+    assert netflows(d) == "netflows v2" and datasets.pinned_release("clearscope_e3", d) is None
+
+    # Datasets that did not change: version 1 in every release
+    datasets.download("CADETS_E3", datasets_dir=d, version=2)
+    assert versioned_hub["calls"][-1]["revision"] == "v2"
+    assert not datasets.outdated("cadets_e3", d)
+
+    with pytest.raises(ValueError, match="No version 7"):
+        datasets.download("CLEARSCOPE_E3", datasets_dir=d, version=7)
+    with pytest.raises(ValueError, match="not both"):
+        datasets.download("CLEARSCOPE_E3", datasets_dir=d, version=1, revision="main")
+
+
+def test_local_version_of_built_datasets(tmp_path):
+    """A dataset built with the preprocessing scripts has no version: never outdated."""
+    d = tmp_path / "clearscope_e3"
+    d.mkdir()
+    (d / "manifest.json").write_text(json.dumps({"source": "build_dataset_e3.py", "tables": {}}))
+    assert datasets.local_version("clearscope_e3", str(tmp_path)) is None
+    assert not datasets.outdated("clearscope_e3", str(tmp_path))
+    (d / "manifest.json").write_text(json.dumps({"source": "postgres", "tables": {}}))
+    assert datasets.local_version("clearscope_e3", str(tmp_path)) == 1
+    assert datasets.outdated("clearscope_e3", str(tmp_path))
+
+
+def make_clearscope_cfg(datasets_dir, monkeypatch):
+    """A config of CLEARSCOPE_E3 on its full dataset (the tests replace it with the sample)."""
+    cfg = make_cfg(datasets_dir)
+    cfg.dataset.name = "CLEARSCOPE_E3"
+    cfg.dataset.database = "clearscope_e3"
+    cfg.construction.use_all_files = False
+    return cfg
+
+
+def test_runs_update_outdated_datasets(versioned_hub, monkeypatch):
+    d = versioned_hub["dir"]
+    cfg = make_clearscope_cfg(d, monkeypatch)
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d, revision="v1")  # e.g. before versions
+    assert datasets.outdated("clearscope_e3", d)
+
+    monkeypatch.setenv("PIDSMAKER_AUTO_DOWNLOAD", "0")
+    with pytest.raises(RuntimeError, match="--version 1"):
+        datasets.ensure_downloaded(cfg)
+    assert netflows(d) == "netflows v1"
+
+    monkeypatch.setenv("PIDSMAKER_AUTO_DOWNLOAD", "1")
+    datasets.ensure_downloaded(cfg)
+    assert netflows(d) == "netflows v2" and not datasets.outdated("clearscope_e3", d)
+    assert versioned_hub["calls"][-1]["revision"] is None
+
+    # A pinned version is kept
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d, version=1)
+    n = len(versioned_hub["calls"])
+    datasets.ensure_downloaded(cfg)
+    assert len(versioned_hub["calls"]) == n and netflows(d) == "netflows v1"
+
+
+def test_dataset_version_in_graph_hash(versioned_hub, monkeypatch, tmp_path):
+    """Graphs built from version 2 of a dataset have other paths than from version 1; datasets
+    in version 1 keep their paths."""
+    from pidsmaker.config.pipeline import set_task_paths
+
+    def graphs_path(cfg):
+        cfg._artifact_dir = str(tmp_path / "artifacts")
+        set_task_paths(cfg)
+        return cfg.construction._task_path
+
+    d = versioned_hub["dir"]
+    cfg = make_clearscope_cfg(d, monkeypatch)
+    assert datasets.run_dataset_version(cfg) == 2
+    latest = graphs_path(cfg)
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d, version=1)
+    assert datasets.run_dataset_version(cfg) == 1
+    assert graphs_path(cfg) != latest
+
+    cfg = make_cfg(d)  # CADETS_E3: version 1 in every release
+    before = graphs_path(cfg)
+    monkeypatch.setattr(datasets, "CHANGED_IN", {})
+    assert graphs_path(cfg) == before
+
+
+def test_cli_version(versioned_hub, capsys):
+    d = versioned_hub["dir"]
+    assert cli_main(["download", "CLEARSCOPE_E3", "--version", "1", "--datasets_dir", d]) == 0
+    assert netflows(d) == "netflows v1"
+    assert cli_main(["download", "--list", "--datasets_dir", d]) == 0
+    out = capsys.readouterr().out
+    assert "pinned with --version 1" in out and "Versions of the datasets" in out
+    assert cli_main(["download", "CLEARSCOPE_E3", "--version", "9", "--datasets_dir", d]) == 1
+
+
+def test_download_version_replaces_built_dataset(versioned_hub):
+    """A dataset built with the scripts is kept by downloads of the latest version, and replaced
+    by a download of an explicit version."""
+    d = versioned_hub["dir"]
+    write_versioned_dataset(os.path.join(d, "clearscope_e3"), 2)
+    manifest_path = os.path.join(d, "clearscope_e3", "manifest.json")
+    manifest = json.load(open(manifest_path))
+    manifest.pop("version")
+    manifest["source"] = "build_dataset_e3.py"
+    json.dump(manifest, open(manifest_path, "w"))
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d)
+    assert versioned_hub["calls"] == []
+    datasets.download("CLEARSCOPE_E3", datasets_dir=d, version=1)
+    assert versioned_hub["calls"][-1]["revision"] == "v1" and netflows(d) == "netflows v1"
