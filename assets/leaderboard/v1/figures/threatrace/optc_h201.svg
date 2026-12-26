@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pm-dist" viewBox="0 0 640 300" width="640" height="300" role="img" aria-labelledby="pm-dist-title">
+<title id="pm-dist-title">Distribution of the node anomaly scores: 1,435,029 benign, 2,905 malicious nodes</title>
+<style>
+.pm-dist text{font-family:var(--md-text-font-family,system-ui,-apple-system,"Segoe UI",sans-serif);font-size:11px;fill:var(--md-default-fg-color--light,#6b6b6b)}
+.pm-dist .pm-dist-strong{fill:var(--md-default-fg-color,#222)}
+.pm-dist .pm-dist-grid{stroke:var(--pm-bench-grid,#e1e0d9);stroke-width:1}
+.pm-dist .pm-dist-axis{stroke:var(--md-default-fg-color--lighter,#9a9a9a);stroke-width:1}
+.pm-dist .pm-dist-benign{fill:var(--pm-bench-range,#c3c2b7);fill-opacity:.55;stroke:var(--md-default-fg-color--light,#6b6b6b);stroke-width:1}
+.pm-dist .pm-dist-thr{stroke:var(--md-default-fg-color,#222);stroke-width:1.5;stroke-dasharray:5 4}
+</style>
+<line class="pm-dist-grid" x1="56" x2="626" y1="239.7" y2="239.7"/>
+<text x="50" y="243.7" text-anchor="end">1</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="210.3" y2="210.3"/>
+<text x="50" y="214.3" text-anchor="end">10</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="180.9" y2="180.9"/>
+<text x="50" y="184.9" text-anchor="end">100</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="151.6" y2="151.6"/>
+<text x="50" y="155.6" text-anchor="end">1k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="122.2" y2="122.2"/>
+<text x="50" y="126.2" text-anchor="end">10k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="92.8" y2="92.8"/>
+<text x="50" y="96.8" text-anchor="end">100k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="63.4" y2="63.4"/>
+<text x="50" y="67.4" text-anchor="end">1M</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="34.0" y2="34.0"/>
+<text x="50" y="38.0" text-anchor="end">10M</text>
+<path class="pm-dist-benign" d="M56.0,250.0L56.0,163.5L65.5,163.5L65.5,250.0ZM94.0,250.0L94.0,183.6L103.5,183.6L103.5,250.0ZM227.0,250.0L227.0,166.3L236.5,166.3L236.5,250.0ZM303.0,250.0L303.0,239.7L312.5,239.7L312.5,250.0ZM379.0,250.0L379.0,230.9L388.5,230.9L388.5,250.0ZM426.5,250.0L426.5,213.2L436.0,213.2L436.0,239.7L445.5,239.7L445.5,250.0ZM493.0,250.0L493.0,239.7L502.5,239.7L502.5,209.1L512.0,209.1L512.0,222.0L521.5,222.0L521.5,195.5L531.0,195.5L531.0,199.2L540.5,199.2L540.5,190.6L550.0,190.6L550.0,186.2L559.5,186.2L559.5,170.0L569.0,170.0L569.0,155.5L578.5,155.5L578.5,160.1L588.0,160.1L588.0,156.2L597.5,156.2L597.5,147.1L607.0,147.1L607.0,128.6L616.5,128.6L616.5,58.9L626.0,58.9L626.0,250.0Z"/>
+<path d="M578.5,250.0L578.5,230.9L588.0,230.9L588.0,230.9L597.5,230.9L597.5,213.2L607.0,213.2L607.0,213.2L616.5,213.2L616.5,138.0L626.0,138.0L626.0,250.0Z" style="fill:var(--pm-ds-1, #2a78d6);fill-opacity:.35;stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="582.7" x2="582.7" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="586.7" x2="586.7" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="596.9" x2="596.9" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="602.1" x2="602.1" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="604.3" x2="604.3" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="606.0" x2="606.0" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="606.6" x2="606.6" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="608.9" x2="608.9" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="611.8" x2="611.8" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="612.9" x2="612.9" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="613.5" x2="613.5" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="614.6" x2="614.6" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="615.2" x2="615.2" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="616.3" x2="616.3" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="623.1" x2="623.1" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="623.7" x2="623.7" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="624.3" x2="624.3" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="624.9" x2="624.9" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="626.0" x2="626.0" y1="253" y2="262" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line class="pm-dist-axis" x1="56" x2="626" y1="250" y2="250"/>
+<text x="56.0" y="275" text-anchor="middle">0</text>
+<text x="198.5" y="275" text-anchor="middle">0.25</text>
+<text x="341.0" y="275" text-anchor="middle">0.5</text>
+<text x="483.5" y="275" text-anchor="middle">0.75</text>
+<text x="626.0" y="275" text-anchor="middle">1</text>
+<text x="341.0" y="294" text-anchor="middle">Node anomaly score (normalized)</text>
+<text x="14" y="142.0" text-anchor="middle" transform="rotate(-90 14 142.0)">Nodes (log)</text>
+<rect class="pm-dist-benign" x="56" y="10" width="12" height="10" rx="2"/>
+<text class="pm-dist-strong" x="73" y="19">Benign</text>
+<rect style="fill:var(--pm-ds-1, #2a78d6);fill-opacity:.35;stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5" x="133" y="10" width="12" height="10" rx="2"/>
+<text class="pm-dist-strong" x="150" y="19">Attack 1</text>
+</svg>
