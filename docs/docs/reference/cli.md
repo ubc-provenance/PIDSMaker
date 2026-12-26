@@ -80,14 +80,15 @@ pidsmaker download DATASET [DATASET ...]   # or `all`
 pidsmaker download --list                  # the datasets, their sizes, and which are downloaded
 ```
 
-Dataset names are case-insensitive, and the names of their databases work too (e.g. `optc_051` for `optc_h051`). Datasets already downloaded are skipped, and interrupted downloads resume where they stopped.
+Dataset names are case-insensitive, and the names of their databases work too (e.g. `optc_051` for `optc_h051`). Datasets already downloaded are skipped (a copy of another version is replaced), and interrupted downloads resume where they stopped.
 
 | Flag | Default | Description |
 |---|---|---|
 | `--list` | | Lists the datasets, their sizes, and which are downloaded. |
 | `--datasets_dir PATH` | `$PIDSMAKER_DATASETS_DIR`, else `~/.cache/pidsmaker/datasets` | Where datasets are stored. |
 | `--repo REPO` | `$PIDSMAKER_HF_REPO`, else `pidsmaker/datasets` | Hugging Face dataset repository. |
-| `--revision REVISION` | | Branch, tag or commit of the repository. |
+| `--version N` | the latest | Version of the datasets: `1` for the files of the first release (see [Versions of the datasets](../getting-started/installation.md#versions-of-the-datasets)). The dataset is pinned: runs use it as it is, until a download without `--version`. |
+| `--revision REVISION` | | Branch, tag or commit of the repository (advanced; bypasses versions). |
 | `--force` | off | Downloads the datasets again, even if they are already downloaded. |
 
 The same from Python: `from pidsmaker.datasets import download; download("CADETS_E3")`.
@@ -98,7 +99,7 @@ The same from Python: `from pidsmaker.datasets import download; download("CADETS
 |---|---|---|
 | `PIDSMAKER_DATASETS_DIR` | `~/.cache/pidsmaker/datasets` | Folder of the datasets (default of `--datasets_dir`). |
 | `PIDSMAKER_ARTIFACT_DIR` | `/home/artifacts/` if it exists, else `./artifacts/` | Folder of the artifacts (default of `--artifact_dir`). |
-| `PIDSMAKER_AUTO_DOWNLOAD` | `1` | A run downloads its dataset if it is missing. With `0`, it stops with an error instead. |
+| `PIDSMAKER_AUTO_DOWNLOAD` | `1` | A run downloads its dataset if it is missing, and updates it if it is an older version that is not pinned. With `0`, it stops with an error instead. |
 | `PIDSMAKER_HF_REPO` | `pidsmaker/datasets` | Hugging Face dataset repository of the datasets (default of `--repo`). |
 | `PIDSMAKER_DUCKDB_THREADS` | `8` | Threads of each DuckDB connection. Graph construction opens several connections at the same time, one per day. |
 | `OMP_NUM_THREADS` | | CPU threads of PyTorch (by default, one per core). |

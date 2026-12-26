@@ -1,4 +1,4 @@
-_include_yml: [default, kairos, pretrained]
+_include_yml: [kairos, pretrained]
 
 training:
   num_epochs: 16

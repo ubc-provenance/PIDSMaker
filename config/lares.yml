@@ -38,13 +38,8 @@
 _include_yml: default
 
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
   time_window_size: 60.0
-  use_hashed_label: False
   fuse_edge: False
-  multi_dataset: none
   cleaning:
     used_methods: remove_self_loops
 transformation:
@@ -60,7 +55,6 @@ featurization:
   tokenization:
     used_method: none
 feat_inference:
-  to_remove: True
   # Edge features of LARES: numbers of successful and failed logons (LANL), of each protocol and
   # port (OpTC), along with the number of events of each merged edge
   edge_attributes: LANL:success;OPTC_NET:src_port,dst_port,protocol
@@ -94,32 +88,20 @@ training:
       # Hosts aggregate the messages of the sources of their incoming edges (more stable on LANL
       # than LARES' default target_to_source, see the header)
       flow: source_to_target
-      use_node_features: False
   decoder:
     used_methods: autoencode_edge_embeddings
-    autoencode_edge_embeddings:
-      decoder: none
-      use_edge_feats: True
 
 evaluation:
   # Disabled until the NIDS reach their published performance (one point per edge is slow)
   save_figures: False
   viz_malicious_nodes: False
   ground_truth_version: orthrus
-  best_model_selection: best_adp
   used_method: edge_evaluation
   edge_evaluation:
     malicious_edge_selection: both_nodes
-    threshold_method: max_val_loss
   # Evaluation of the paper (see the header)
   host_two_stage_evaluation:
-    alpha: 3
-    beta: 350
     root_attack_nodes: dataset
   node_evaluation:
-    threshold_method: max_val_loss
-    max_val_loss:
-      alpha: 1.0
     use_dst_node_loss: False
-    use_kmeans: True
     kmeans_top_K: 5

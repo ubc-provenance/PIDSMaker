@@ -11,6 +11,8 @@ def _date_range(start, end):
     return [str(first + timedelta(days=i)) for i in range((last - first).days + 1)]
 
 
+# `local_networks`: networks of the monitored hosts, used by the rule-based detection to tell
+# external addresses. Private addresses are always local and need not be listed.
 DATASET_DEFAULT_CONFIG = {
     "THEIA_E5": {
         "raw_dir": "",
@@ -18,6 +20,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "theia_e5",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2019-05-08",
         "end_date": "2019-05-18",
         "train_dates": ["2019-05-08", "2019-05-09", "2019-05-10"],
@@ -41,6 +44,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "theia_e3",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2018-04-02",
         "end_date": "2018-04-14",
         "train_dates": [
@@ -80,6 +84,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "cadets_e5",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2019-05-08",
         "end_date": "2019-05-18",
         "train_dates": ["2019-05-08", "2019-05-09", "2019-05-11"],
@@ -105,6 +110,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "cadets_e3",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2018-04-02",
         "end_date": "2018-04-14",
         "train_dates": [
@@ -139,6 +145,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "clearscope_e5",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2019-05-08",
         "end_date": "2019-05-18",
         "train_dates": ["2019-05-08", "2019-05-09", "2019-05-10", "2019-05-11", "2019-05-12"],
@@ -172,6 +179,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "clearscope_e3",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2018-04-02",
         "end_date": "2018-04-14",
         "train_dates": [
@@ -205,6 +213,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "optc_201",
         "schema": "optc",
         "timezone": "Etc/GMT+4",
+        "local_networks": ["142.20.56.0/21"],
         "start_date": "2019-09-15",
         "end_date": "2019-09-26",
         "train_dates": ["2019-09-19", "2019-09-20", "2019-09-21"],
@@ -224,6 +233,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "optc_501",
         "schema": "optc",
         "timezone": "Etc/GMT+4",
+        "local_networks": ["142.20.56.0/21"],
         "start_date": "2019-09-15",
         "end_date": "2019-09-26",
         "train_dates": ["2019-09-19", "2019-09-20", "2019-09-21"],
@@ -243,6 +253,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "optc_051",
         "schema": "optc",
         "timezone": "Etc/GMT+4",
+        "local_networks": ["142.20.56.0/21"],
         "start_date": "2019-09-15",
         "end_date": "2019-09-26",
         "train_dates": ["2019-09-19", "2019-09-20", "2019-09-21"],
@@ -262,6 +273,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "trace_e5",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2019-05-08",
         "end_date": "2019-05-18",
         "train_dates": ["2019-05-08", "2019-05-09", "2019-05-10", "2019-05-11", "2019-05-12"],
@@ -285,6 +297,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "trace_e3",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2018-04-02",
         "end_date": "2018-04-14",
         "train_dates": [
@@ -329,6 +342,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "fivedirections_e5",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2019-05-08",
         "end_date": "2019-05-18",
         "train_dates": ["2019-05-08", "2019-05-10", "2019-05-11", "2019-05-13", "2019-05-14"],
@@ -374,6 +388,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "fivedirections_e3",
         "schema": "darpa_tc",
         "timezone": "US/Eastern",
+        "local_networks": ["128.55.12.0/24"],
         "start_date": "2018-04-02",
         "end_date": "2018-04-14",
         "train_dates": [
@@ -720,6 +735,7 @@ FEATURIZATIONS_CFG = {
     "magic": {},
     "only_type": {},
     "only_ones": {},
+    "none": {},
     "ocrapt_features": {
         "use_lifespan": Arg(bool, desc="Off by default, hurts generalization (paper Appendix E)."),
         "use_cumulative_active_time": Arg(bool, desc="Off by default, same reason as use_lifespan."),
@@ -1008,6 +1024,7 @@ FEATURIZATION_TOKENIZATIONS = {
     "magic": ["none"],
     "only_type": ["none"],
     "only_ones": ["none"],
+    "none": ["none"],
     "ocrapt_features": ["none"],
 }
 # The pretrained encoders are built around one tokenizer, which depends on `pretrained.model_type`.
@@ -1629,7 +1646,8 @@ TASK_ARGS = {
         "used_method": Arg(
             str,
             vals=OR(list(FEATURIZATIONS_CFG.keys())),
-            desc="Algorithms used to create node and edge features.",
+            desc="Algorithms used to create node and edge features. `none` creates no feature, for \
+                the rule-based detection (`training.used_method=rules`).",
         ),
         "tokenization": {
             "used_method": Arg(
@@ -1814,8 +1832,22 @@ TASK_ARGS = {
         ),
         "inference_device": Arg(str, vals=OR(["cpu", "cuda"]), desc="Device used during testing."),
         "fuse_duplicate_edges_training": Arg(bool, desc="During training only, keeps one edge per (source, destination) pair in each batch, so that repeated events between the same entities count once in the loss."),
-        "used_method": Arg(str, vals=OR(["default", "pretrained", "threatrace"]), desc="Which training pipeline use. \
-            `threatrace` trains ThreaTrace's successive submodels (see `training.threatrace`)."),
+        "used_method": Arg(str, vals=OR(["default", "pretrained", "threatrace", "rules"]), desc="Which training pipeline use. \
+            `threatrace` trains ThreaTrace's successive submodels (see `training.threatrace`). \
+            `rules` trains no model and detects attacks with the rules of `training.rules.ruleset`."),
+        "rules": {
+            "ruleset": Arg(
+                str,
+                desc="Rules used by `used_method: rules`: the name of a ruleset of `config/rules/`, or \
+                    the path of a yml file.",
+            ),
+            "tag_reset": Arg(
+                str,
+                vals=OR(["window", "day", "never"]),
+                desc="When nodes lose the tags they got from the events: after each time window, after \
+                    each day, or never (tags are kept over all the days of the split).",
+            ),
+        },
         "threatrace": {
             "ratio_threshold": Arg(
                 float,

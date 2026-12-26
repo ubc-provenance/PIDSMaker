@@ -1,0 +1,18 @@
+# Rule-based detection on network datasets, see docs/docs/features/rules.md
+_include_yml: rules
+
+construction:
+  time_window_size: 60.0
+  cleaning:
+    used_methods: remove_self_loops
+
+training:
+  rules:
+    ruleset: lateral_movement
+
+evaluation:
+  save_figures: False
+  used_method: edge_evaluation
+  edge_evaluation:
+    malicious_edge_selection: both_nodes
+    threshold_method: fixed_zero

@@ -1,0 +1,30 @@
+# Rule-based detection: no model is trained, see docs/docs/features/rules.md
+
+_include_yml: default
+
+construction:
+  fuse_edge: False  # rules need all the events, e.g. a file written again after its process got a tag
+
+featurization:
+  used_method: none
+  tokenization:
+    used_method: none
+
+batching:
+  save_on_disk: False
+  edge_features: none
+
+training:
+  used_method: rules
+  seed: 0
+  rules:
+    ruleset: information_flow
+    tag_reset: day
+
+evaluation:
+  viz_malicious_nodes: False
+  ground_truth_version: orthrus
+  used_method: node_evaluation
+  node_evaluation:
+    threshold_method: fixed_zero  # every alert is a detection
+    use_kmeans: False

@@ -1,1 +1,5 @@
-_include_yml: [default, magic, pretrained]
+_include_yml: [magic, pretrained]
+
+evaluation:
+  node_evaluation:
+    use_kmeans: True

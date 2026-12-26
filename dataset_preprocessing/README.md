@@ -35,3 +35,19 @@ python dataset_preprocessing/optc/build_dataset_optc_net.py OPTC_NET --lares_dir
 The datasets have the tables and columns of the published ones (see
 `pidsmaker/utils/dataset_writer.py`): events are sorted by `timestamp_rec, event_uuid`, and the
 rows of node tables are in the order in which the scripts write them.
+
+## Fixing the netflows of a dataset
+
+`darpa_tc/fix_netflow_remote.py` writes version 2 of CLEARSCOPE_E3, CLEARSCOPE_E5 and TRACE_E3 (the
+datasets of Hugging Face): their netflows had the first two characters of their UUID as remote
+address and port in version 1. It reads the remote address and port of each netflow from the raw
+logs (JSON, the `*.json.tar.gz` archives of the release, or Avro `*.bin.gz` with `pip install
+fastavro`), checks that every netflow is in them with the same local address and port, and changes
+nothing else:
+
+```shell
+python dataset_preprocessing/darpa_tc/fix_netflow_remote.py --dataset_dir <datasets_dir>/clearscope_e3 \
+    --raw /data/clearscope_e3/*.json.tar.gz --out /data/fixed/clearscope_e3
+python dataset_preprocessing/darpa_tc/fix_netflow_remote.py --dataset_dir <datasets_dir>/clearscope_e5 \
+    --raw /data/clearscope_e5/*.bin*.gz --avro_schema /data/clearscope_e5/TCCDMDatum.avsc --out /data/fixed/clearscope_e5
+```

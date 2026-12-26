@@ -34,6 +34,9 @@ Nodes are processes, files and netflows, edges are system events, and the ground
 | ATLASV2_EDR | Windows | 10 | 664K | 2.70M | 0.16 |
 | CARBANAKV2_EDR | Windows + Linux | 1 | 4.15M | 17.1M | 1.1 |
 
+!!! warning "CLEARSCOPE_E3, CLEARSCOPE_E5 and TRACE_E3 changed in version 2 of the datasets"
+    Their netflows had a wrong remote address and port in version 1 (the first two characters of their UUID). `pidsmaker download` gets version 2, and runs update older copies; `--version 1` keeps the old files. See [Versions of the datasets](../getting-started/installation.md#versions-of-the-datasets).
+
 ??? info "Share of each node type"
 
     | Dataset | Processes | Files | Netflows |
@@ -287,6 +290,7 @@ DATASET_DEFAULT_CONFIG = {
         "database_all_file": "my_database_name",
         "schema": "darpa_tc", # Format of the database: node types, edge types and event attributes (in pidsmaker/config/schemas.py)
         "timezone": "US/Eastern", # Timezone of the dates below
+        "local_networks": ["128.55.12.0/24"], # Optional: public networks of the monitored hosts, for rule-based detection
         "start_date": "2018-04-02", # Start date (Inclusive)
         "end_date": "2018-04-14", # End date (Exclusive)
         "train_dates": [

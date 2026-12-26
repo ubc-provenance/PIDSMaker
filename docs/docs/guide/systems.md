@@ -30,6 +30,8 @@ PIDSMaker reimplements state-of-the-art intrusion detection systems as YAML conf
 | **E-GraphSAGE** | <span class="pm-family pm-family--net">Network</span> | `egraphsage` | [IEEE/IFIP NOMS 2022](https://arxiv.org/abs/2103.16329){ .pm-chip .pm-chip--link title="Paper of E-GraphSAGE" } |
 | **Anomal-E** | <span class="pm-family pm-family--net">Network</span> | `anomal_e` | [Knowledge-Based Systems 2022](https://arxiv.org/abs/2207.06819){ .pm-chip .pm-chip--link title="Paper of Anomal-E" } |
 
+[Rule-based detection](../features/rules.md) (`rules`, and `rules_network` on network datasets) is also available, to compare them with a detector that has no model.
+
 Run any of them with its config name and a dataset:
 
 <div class="pm-families" markdown>
@@ -49,7 +51,7 @@ Run any of them with its config name and a dataset:
 
 </div>
 
-All systems are self-supervised and trained on benign data only. PIDSs flag the entities (processes, files, netflows) whose activity deviates from what they learned; NIDSs flag the authentications or flows that their model finds unlikely. E-GraphSAGE, originally a supervised edge classifier, is trained here with self-supervised link prediction like the other NIDSs. The header of each config (e.g. `config/kairos.yml`) describes the system and its differences with the original implementation.
+All systems are self-supervised and trained on benign data only. PIDSs flag the entities (processes, files, netflows) whose activity deviates from what they learned; NIDSs flag the authentications or flows that their model finds unlikely. E-GraphSAGE, originally a supervised edge classifier, is trained here with self-supervised link prediction like the other NIDSs. The header of each config (e.g. `config/kairos.yml`) describes the system and its differences with the original implementation. A config only holds the args that differ from those it includes with `_include_yml`: `config/default.yml`, which holds the default value of every arg, or another system.
 
 ## Components at a glance
 

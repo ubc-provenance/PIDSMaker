@@ -1,17 +1,10 @@
+_include_yml: default
+
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
-  time_window_size: 15.0
-  use_hashed_label: False
-  fuse_edge: True
   node_label_features:
     subject: cmd_line
     file: path
     netflow: remote_ip, remote_port
-  multi_dataset: none
-  cleaning:
-    used_methods: none
 transformation:
   used_methods: undirected
 
@@ -23,18 +16,6 @@ featurization:
   used_method: fasttext
   tokenization:
     used_method: nltk
-    nltk:
-      type_aware: True
-      substitutions: none
-  fasttext:
-    min_count: 2
-    alpha: 0.01
-    window_size: 3
-    negative: 3
-    num_workers: 1
-    use_pretrained_fb_model: False
-feat_inference:
-  to_remove: True
 
 batching:
   save_on_disk: False
@@ -64,7 +45,6 @@ training:
   decoder:
     used_methods: reconstruct_node_features
     reconstruct_node_features:
-      loss: MSE # MSE_sum originally but too large loss
       decoder: nodlink
       node_mlp:
         architecture_str: linear(0.5) | relu
@@ -72,7 +52,6 @@ training:
 evaluation:
   viz_malicious_nodes: False
   ground_truth_version: orthrus
-  best_model_selection: best_adp
   used_method: node_evaluation
   node_evaluation:
     threshold_method: nodlink

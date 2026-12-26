@@ -1,17 +1,10 @@
+_include_yml: default
+
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
-  time_window_size: 15.0
-  use_hashed_label: False
-  fuse_edge: True
   node_label_features:
     subject: path, cmd_line
     file: path
     netflow: remote_ip
-  multi_dataset: none
-  cleaning:
-    used_methods: none
 transformation:
   used_methods: rcaid_pseudo_graph
   rcaid_pseudo_graph:
@@ -30,16 +23,9 @@ featurization:
   used_method: doc2vec
   tokenization:
     used_method: nltk
-    nltk:
-      type_aware: True
-      substitutions: none
   doc2vec:
-    include_neighbors: False
     truncate_process_name: True
-    alpha: 0.025
     workers: 1
-feat_inference:
-  to_remove: True
 
 batching:
   save_on_disk: False
@@ -66,9 +52,6 @@ training:
   encoder:
     dropout: 0.5
     used_methods: rcaid_gat
-    rcaid_gat:
-      num_layers: 2
-      num_heads: 1
   decoder:
     used_methods: predict_process_tag
     predict_process_tag:
@@ -81,8 +64,6 @@ training:
 evaluation:
   viz_malicious_nodes: False
   ground_truth_version: orthrus
-  best_model_selection: best_adp
   used_method: node_evaluation
   node_evaluation:
-    threshold_method: max_val_loss
     use_kmeans: False

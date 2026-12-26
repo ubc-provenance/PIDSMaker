@@ -629,3 +629,28 @@ def test_metrics_of_lazy_edges(seed):
     assert eu.get_metrics_if_all_attacks_detected(scores, edges, attack_to_mal_edges) == (
         eu.get_metrics_if_all_attacks_detected(scores.tolist(), edge_list, attack_to_mal_edges)
     )
+
+
+@pytest.mark.parametrize("evaluation", ["edge_evaluation", "node_evaluation"])
+def test_rules(evaluation, tmp_path):
+    """Rules on event attributes, new pairs of hosts and counts."""
+    ruleset = tmp_path / "ruleset.yml"
+    ruleset.write_text(
+        "rules: {logons: {edges: LogOn, where: {success: Success}, new: True, "
+        "count: {by: src, distinct: dst, minutes: 60, at_least: 1}}}"
+    )
+    main.main(
+        prepare_cfg(
+            "rules_network",
+            custom_args=[
+                ("training.rules.ruleset", str(ruleset)),
+                ("evaluation.used_method", evaluation),
+            ],
+        )
+    )
+
+
+def test_default_rules():
+    main.main(prepare_cfg("rules_network"))
+    with pytest.raises(ValueError, match="rules_network"):
+        prepare_cfg("rules")

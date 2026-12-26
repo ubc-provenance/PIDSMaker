@@ -11,6 +11,7 @@ from pidsmaker.config import (
     get_runtime_required_args,
     get_yml_cfg,
 )
+from pidsmaker.config.pipeline import check_edge_cases
 
 # Set by `framework_setup_teardown` (see the `artifact_dir` fixture of conftest.py)
 TESTS_ARTIFACT_DIR = None
@@ -235,17 +236,10 @@ class TestCleaning:
         assert cfg.construction._task_path == cfg_none.construction._task_path
         assert cfg.construction._task_path != cfg_clean.construction._task_path
 
-    @pytest.mark.parametrize(
-        "model,custom_args",
-        [
-            ("tests", [("construction.cleaning.used_methods", "remove_self_loops, typo")]),
-            # kairos.yml does not include default.yml, which holds the normalize_labels args
-            ("kairos", [("construction.cleaning.used_methods", "normalize_labels")]),
-        ],
-    )
-    def test_invalid_cleaning(self, dataset, model, custom_args):
+    def test_invalid_cleaning(self, dataset):
+        custom_args = [("construction.cleaning.used_methods", "remove_self_loops, typo")]
         with pytest.raises(ValueError, match="cleaning"):
-            prepare_cfg(model, dataset, custom_args=custom_args)
+            prepare_cfg("tests", dataset, custom_args=custom_args)
 
 
 class TestEncoderObjective:
@@ -748,8 +742,6 @@ class TestCombinations:
                 ],
                 "Triage `depimpact` requires `evaluation.used_method`",
             ),
-            # kairos.yml does not include default.yml, which sets the tw_evaluation threshold
-            ("kairos", [("evaluation.used_method", "tw_evaluation")], "evaluation.tw_evaluation.threshold_method"),
             (
                 "flash",
                 [
@@ -759,8 +751,6 @@ class TestCombinations:
                 ],
                 "Queue evaluation requires edge-level losses",
             ),
-            # flash.yml does not include default.yml, which sets the gat args
-            ("flash", [("training.encoder.used_methods", "gat")], "Missing arguments of the `gat` encoder"),
             ("ocrapt", [("evaluation.node_evaluation.threshold_method", "threatrace")], "requires the `predict_node_type` objective"),
             (
                 "tests",
@@ -811,6 +801,40 @@ class TestCombinations:
     def test_invalid_combinations_cfg(self, dataset, model, custom_args, match):
         with pytest.raises(ValueError, match=match):
             prepare_cfg(model, dataset, custom_args=custom_args)
+
+    @pytest.mark.parametrize(
+        "custom_args,unset,match",
+        [
+            (
+                [("construction.cleaning.used_methods", "normalize_labels")],
+                "construction.cleaning.normalize_labels.max_length",
+                "Missing arguments of the `normalize_labels` cleaning",
+            ),
+            (
+                [("evaluation.used_method", "tw_evaluation")],
+                "evaluation.tw_evaluation.threshold_method",
+                "Missing arguments of the `tw_evaluation` evaluation",
+            ),
+            (
+                [
+                    ("training.encoder.used_methods", "gat"),
+                    ("batching.intra_graph_batching.used_methods", "edges"),
+                ],
+                "training.encoder.gat.num_heads",
+                "Missing arguments of the `gat` encoder",
+            ),
+        ],
+    )
+    def test_missing_args(self, dataset, custom_args, unset, match):
+        # Every config of config/ includes default.yml: args are missing in configs that don't
+        cfg = prepare_cfg("tests", dataset, custom_args=custom_args)
+        *parents, arg = unset.split(".")
+        node = cfg
+        for parent in parents:
+            node = getattr(node, parent)
+        setattr(node, arg, None)
+        with pytest.raises(ValueError, match=match):
+            check_edge_cases(cfg)
 
     def test_invalid_decoder_none_size(self, dataset, device):
         # The input size of the decoder is only known when building the model

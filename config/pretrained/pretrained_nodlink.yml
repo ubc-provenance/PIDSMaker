@@ -1,1 +1,1 @@
-_include_yml: [default, nodlink, pretrained]
+_include_yml: [nodlink, pretrained]

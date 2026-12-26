@@ -17,13 +17,8 @@
 _include_yml: default
 
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
   time_window_size: 30.0
-  use_hashed_label: False
   fuse_edge: False
-  multi_dataset: none
   cleaning:
     used_methods: remove_self_loops
 transformation:
@@ -40,8 +35,6 @@ featurization:
   used_method: only_ones
   tokenization:
     used_method: none
-feat_inference:
-  to_remove: True
 
 batching:
   node_features: only_ones
@@ -68,20 +61,12 @@ training:
   encoder:
     dropout: 0.2
     used_methods: egraphsage
-    egraphsage:
-      activation: relu
-      num_layers: 2
-      undirected: True
   decoder:
     used_methods: predict_edge_contrastive
     predict_edge_contrastive:
-      loss: bce
       neg_sampling: uniform
       neg_ratio: 10.0
       decoder: edge_mlp
-      edge_mlp:
-        architecture_str: linear(0.5) | relu
-        src_dst_projection_coef: 1
 
 evaluation:
   # Disabled until the NIDS reach their published performance (one point per edge is slow)
@@ -92,4 +77,3 @@ evaluation:
   used_method: edge_evaluation
   edge_evaluation:
     malicious_edge_selection: both_nodes
-    threshold_method: max_val_loss

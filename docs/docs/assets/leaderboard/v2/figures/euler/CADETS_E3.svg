@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pm-dist" viewBox="0 0 640 300" width="640" height="300" role="img" aria-labelledby="pm-dist-title">
+<title id="pm-dist-title">Distribution of the edge anomaly scores: 1,142,672 benign, 111 malicious edges</title>
+<style>
+.pm-dist text{font-family:var(--md-text-font-family,system-ui,-apple-system,"Segoe UI",sans-serif);font-size:11px;fill:var(--md-default-fg-color--light,#6b6b6b)}
+.pm-dist .pm-dist-strong{fill:var(--md-default-fg-color,#222)}
+.pm-dist .pm-dist-grid{stroke:var(--pm-bench-grid,#e1e0d9);stroke-width:1}
+.pm-dist .pm-dist-axis{stroke:var(--md-default-fg-color--lighter,#9a9a9a);stroke-width:1}
+.pm-dist .pm-dist-benign{fill:var(--pm-bench-range,#c3c2b7);fill-opacity:.55;stroke:var(--md-default-fg-color--light,#6b6b6b);stroke-width:1}
+.pm-dist .pm-dist-thr{stroke:var(--md-default-fg-color,#222);stroke-width:1.5;stroke-dasharray:5 4}
+</style>
+<line class="pm-dist-grid" x1="56" x2="626" y1="239.7" y2="239.7"/>
+<text x="50" y="243.7" text-anchor="end">1</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="210.3" y2="210.3"/>
+<text x="50" y="214.3" text-anchor="end">10</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="180.9" y2="180.9"/>
+<text x="50" y="184.9" text-anchor="end">100</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="151.6" y2="151.6"/>
+<text x="50" y="155.6" text-anchor="end">1k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="122.2" y2="122.2"/>
+<text x="50" y="126.2" text-anchor="end">10k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="92.8" y2="92.8"/>
+<text x="50" y="96.8" text-anchor="end">100k</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="63.4" y2="63.4"/>
+<text x="50" y="67.4" text-anchor="end">1M</text>
+<line class="pm-dist-grid" x1="56" x2="626" y1="34.0" y2="34.0"/>
+<text x="50" y="38.0" text-anchor="end">10M</text>
+<path class="pm-dist-benign" d="M56.0,250.0L56.0,61.7L65.5,61.7L65.5,250.0ZM132.0,250.0L132.0,239.7L141.5,239.7L141.5,230.9L151.0,230.9L151.0,230.9L160.5,230.9L160.5,250.0ZM616.5,250.0L616.5,239.7L626.0,239.7L626.0,250.0Z"/>
+<path d="M56.0,250.0L56.0,206.0L65.5,206.0L65.5,250.0Z" style="fill:var(--pm-ds-1, #2a78d6);fill-opacity:.35;stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<line x1="56.0" x2="56.0" y1="253" y2="256" style="stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5"/>
+<path d="M56.0,250.0L56.0,185.3L65.5,185.3L65.5,250.0Z" style="fill:var(--pm-ds-2, #eb6834);fill-opacity:.35;stroke:var(--pm-ds-2, #eb6834);stroke-width:1.5"/>
+<line x1="56.0" x2="56.0" y1="257" y2="260" style="stroke:var(--pm-ds-2, #eb6834);stroke-width:1.5"/>
+<path d="M56.0,250.0L56.0,198.1L65.5,198.1L65.5,250.0Z" style="fill:var(--pm-ds-3, #1baf7a);fill-opacity:.35;stroke:var(--pm-ds-3, #1baf7a);stroke-width:1.5"/>
+<line x1="56.0" x2="56.0" y1="261" y2="264" style="stroke:var(--pm-ds-3, #1baf7a);stroke-width:1.5"/>
+<line x1="56.6" x2="56.6" y1="261" y2="264" style="stroke:var(--pm-ds-3, #1baf7a);stroke-width:1.5"/>
+<line class="pm-dist-axis" x1="56" x2="626" y1="250" y2="250"/>
+<text x="56.0" y="275" text-anchor="middle">0</text>
+<text x="198.5" y="275" text-anchor="middle">0.25</text>
+<text x="341.0" y="275" text-anchor="middle">0.5</text>
+<text x="483.5" y="275" text-anchor="middle">0.75</text>
+<text x="626.0" y="275" text-anchor="middle">1</text>
+<text x="341.0" y="294" text-anchor="middle">Edge anomaly score (normalized)</text>
+<text x="14" y="142.0" text-anchor="middle" transform="rotate(-90 14 142.0)">Edges (log)</text>
+<line class="pm-dist-thr" x1="60.6" x2="60.6" y1="30" y2="250"/>
+<text class="pm-dist-strong" x="64.6" y="42" text-anchor="start">threshold</text>
+<rect class="pm-dist-benign" x="56" y="10" width="12" height="10" rx="2"/>
+<text class="pm-dist-strong" x="73" y="19">Benign</text>
+<rect style="fill:var(--pm-ds-1, #2a78d6);fill-opacity:.35;stroke:var(--pm-ds-1, #2a78d6);stroke-width:1.5" x="133" y="10" width="12" height="10" rx="2"/>
+<text class="pm-dist-strong" x="150" y="19">Attack 1</text>
+<rect style="fill:var(--pm-ds-2, #eb6834);fill-opacity:.35;stroke:var(--pm-ds-2, #eb6834);stroke-width:1.5" x="224" y="10" width="12" height="10" rx="2"/>
+<text class="pm-dist-strong" x="241" y="19">Attack 2</text>
+<rect style="fill:var(--pm-ds-3, #1baf7a);fill-opacity:.35;stroke:var(--pm-ds-3, #1baf7a);stroke-width:1.5" x="315" y="10" width="12" height="10" rx="2"/>
+<text class="pm-dist-strong" x="332" y="19">Attack 3</text>
+</svg>

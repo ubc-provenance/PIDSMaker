@@ -1,27 +1,18 @@
+_include_yml: default
+
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
-  time_window_size: 15.0
-  use_hashed_label: False
-  fuse_edge: True
   node_label_features:
     subject: path, cmd_line
     file: path
     netflow: remote_ip
-  multi_dataset: none
   cleaning:
     # MAGIC keeps one edge per (source, destination, edge type) in a graph (paper, Sec. 4.1)
     used_methods: dedup_window_edges
-transformation:
-  used_methods: none
 
 featurization:
   used_method: only_type
   tokenization:
     used_method: none
-feat_inference:
-  to_remove: True
 
 batching:
   save_on_disk: False
@@ -48,12 +39,6 @@ training:
   encoder:
     dropout: 0.0
     used_methods: magic_gat
-    magic_gat:
-      num_layers: 3
-      num_heads: 4
-      negative_slope: 0.2
-      alpha_l: 3.0
-      activation: prelu
   decoder:
     used_methods: reconstruct_masked_features,predict_masked_struct
     reconstruct_masked_features:
@@ -76,11 +61,10 @@ training:
 evaluation:
   viz_malicious_nodes: False
   ground_truth_version: orthrus
-  best_model_selection: best_adp
   used_method: node_evaluation
   node_evaluation:
     threshold_method: magic # can't use anything else here
-    use_dst_node_loss: True
+    use_kmeans: False
     magic_knn_k: 10 # k-NN on the benign training embeddings, as in MAGIC
     magic_max_reference_size: 0 # 0: all the training node embeddings
     magic_embedding: concat # all encoder layers, as in the paper (the code scores the last one)

@@ -26,9 +26,7 @@ featurization:
 
 batching:
   node_features: node_type
-  edge_features: msg,time_encoding
   intra_graph_batching:
-    used_methods: edges, tgn_last_neighbor
     edges:
       intra_graph_batch_size: 200
     tgn_last_neighbor:
@@ -51,9 +49,6 @@ training:
     predict_edge_contrastive:
       neg_sampling: tgn
       decoder: edge_mlp
-      edge_mlp:
-        architecture_str: linear(0.5) | relu
-        src_dst_projection_coef: 1
 
 evaluation:
   # Disabled until the NIDS reach their published performance (one point per edge is slow)
@@ -62,4 +57,3 @@ evaluation:
   used_method: edge_evaluation
   edge_evaluation:
     malicious_edge_selection: both_nodes
-    threshold_method: max_val_loss

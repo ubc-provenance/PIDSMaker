@@ -1,19 +1,10 @@
+_include_yml: default
+
 construction:
-  used_method: default
-  use_all_files: True
-  mimicry_edge_num: 0
-  time_window_size: 15.0
-  use_hashed_label: False
-  fuse_edge: True
   node_label_features:
     subject: path, cmd_line
     file: path
     netflow: remote_ip, remote_port
-  multi_dataset: none
-  cleaning:
-    used_methods: none
-transformation:
-  used_methods: none
 
 featurization:
   emb_dim: 30
@@ -24,13 +15,7 @@ featurization:
     used_method: nltk
     nltk:
       type_aware: False
-      substitutions: none
   seed: 0
-  flash:
-    min_count: 1
-    workers: 1 # several workers make word2vec training non-deterministic
-feat_inference:
-  to_remove: True
 
 batching:
   save_on_disk: False
@@ -57,23 +42,17 @@ training:
   encoder:
     dropout: 0.5
     used_methods: sage
-    sage:
-      activation: relu
-      num_layers: 2
   decoder:
     used_methods: predict_node_type
     predict_node_type:
       decoder: none
       balanced_loss: True
       flash_snapshots: True
-      flash_drop_conf: 0.9
 
 evaluation:
   viz_malicious_nodes: False
   ground_truth_version: orthrus
-  best_model_selection: best_adp
   used_method: node_evaluation
   node_evaluation:
     threshold_method: flash
-    use_dst_node_loss: True
     use_kmeans: False

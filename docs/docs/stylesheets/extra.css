@@ -2862,9 +2862,11 @@
   cursor: pointer;
 }
 
-/* "New" badge: on the Leaderboard tab of the navbar and on cards of the home page */
+/* "New" badge: on the Leaderboard tab of the navbar, on cards of the home page, and on the pages
+   with `status: new` in the navigation */
 .pm-new,
-.md-tabs__link[href$="guide/leaderboard/"]::after {
+.md-tabs__link[href$="guide/leaderboard/"]::after,
+.md-status--new::after {
   display: inline-block;
   margin-left: 0.35em;
   padding: 0.1em 0.45em;
@@ -2881,5 +2883,17 @@
 
 .md-tabs__link[href$="guide/leaderboard/"]::after {
   content: "New";
+  font-size: 0.5rem;
+}
+
+/* Replaces the icon of the theme */
+.md-status--new::after,
+.md-status--new:hover::after {
+  content: "New";
+  width: auto;
+  height: auto;
+  background-color: var(--pm-orange);
+  -webkit-mask-image: none;
+  mask-image: none;
   font-size: 0.5rem;
 }

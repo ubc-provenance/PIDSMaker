@@ -335,6 +335,10 @@ def main_from_config(cfg):
             "gnn_training.used_method=spider reads raw graphs directly.")
         return
 
+    # Rules read the graphs directly too
+    if cfg.featurization.used_method.strip() == "none":
+        return
+
     rel2id = get_rel2id(cfg)
     ntype2id = get_node_map(cfg)
     etype2onehot = gen_relation_onehot(rel2id=rel2id)
