@@ -13,11 +13,11 @@ The systems of PIDSMaker, tuned on nine datasets and ranked by [ADP](evaluation.
   <noscript>The leaderboard needs JavaScript.</noscript>
 </div>
 
-This is the first version of the leaderboard (v1, see [Versions](#versions)). All its values are also in [`leaderboard.csv`](../assets/leaderboard/v1/leaderboard.csv), one row per system and dataset.
+This is version 2 of the leaderboard (v2): CLEARSCOPE_E3 and CLEARSCOPE_E5 were run again on version 2 of these datasets, whose netflows have their real remote address and port (see [Versions](#versions)). All its values are also in [`leaderboard.csv`](../assets/leaderboard/v2/leaderboard.csv), one row per system and dataset.
 
 ## Methodology
 
-**Datasets.** CADETS_E3, THEIA_E3, CLEARSCOPE_E3, CLEARSCOPE_E5 and THEIA_E5 ([DARPA TC](datasets.md#darpa-tc)), optc_h051, optc_h201 and optc_h501 ([DARPA OpTC](datasets.md#darpa-optc)), and ATLASV2_EDR ([ATLASv2](datasets.md#atlasv2)).
+**Datasets.** CADETS_E3, THEIA_E3, CLEARSCOPE_E3, CLEARSCOPE_E5 and THEIA_E5 ([DARPA TC](datasets.md#darpa-tc)), optc_h051, optc_h201 and optc_h501 ([DARPA OpTC](datasets.md#darpa-optc)), and ATLASV2_EDR ([ATLASv2](datasets.md#atlasv2)). In v2, CLEARSCOPE_E3 and CLEARSCOPE_E5 are [version 2 of these datasets](../getting-started/installation.md#versions-of-the-datasets).
 
 **Search.** Each system starts from its default config, the hyperparameters of its paper, and is tuned on each dataset with a coordinate search of five configs:
 
@@ -55,16 +55,21 @@ The other tabs rank the systems on one dataset, by the mean `adp_score` of their
 - The network systems Argus, LARES, E-GraphSAGE and Anomal-E run on these provenance datasets with `--batching.edge_features=edge_type` (see [Running across families](systems.md#running-across-families)). This argument is in their tuned configs.
 - LARES is evaluated per edge (`edge_evaluation`, `best_adp`), not with the two-stage evaluation of its paper, which produces no `adp_score`.
 - ProGrapher is evaluated per node (`--evaluation.used_method=node_evaluation`), not per time window as in its paper, which produces no `adp_score`: a node is scored by its key-indicator score in its snapshots. This argument is in its tuned configs.
-- Jbeil on CLEARSCOPE_E5 was tuned on its learning rate only: its search was stopped during the emb stage. The three learning rates have an `adp_score` of 0, as did the two emb configs in the runs they had finished.
-- **Velox + SPIDER** is Velox with node features from the frozen pretrained [SPIDER](../features/pretrained_encoders.md#spider) encoder (`pretrained_velox`), searched from the hyperparameters of the SPIDER paper (22 epochs on CADETS_E3, as in the paper). SPIDER's pretraining corpus includes the benign data of CLEARSCOPE_E3 and optc_h201.
+- Jbeil on CLEARSCOPE_E5 was tuned on its learning rate only, in v1 and v2: each of its configs takes about 18 hours, and its search was stopped at the emb stage. The three learning rates have an `adp_score` of 0 in both versions (in v1, so did the two emb configs in the runs they had finished).
+- **Velox + SPIDER** is Velox with node features from the frozen pretrained [SPIDER](../features/pretrained_encoders.md#spider) encoder (`pretrained_velox`), searched from the hyperparameters of the SPIDER paper (22 epochs on CADETS_E3, as in the paper). SPIDER's pretraining corpus includes the benign data of CLEARSCOPE_E3 (version 1 of the dataset: SPIDER was not pretrained again for v2) and optc_h201.
 
 **Setup.** The strip above the leaderboard gives the PIDSMaker version and commit, the PyTorch, CUDA and PyG versions and the GPU of the runs. The runs shared three servers with an NVIDIA A100 80 GB GPU each, so wall times are indicative. The configs of a sweep share their artifacts: the first config builds the graphs, the next ones reuse them, and the five runs of a config share its features.
 
 ## Versions
 
-The leaderboard is versioned. A new version (new systems, datasets, search or release of PIDSMaker) gets its own page data, its own folder on Hugging Face (`v2/`) and its own W&B tag (`v2`), and the earlier versions stay available: a version is final once its sweeps are complete. The **Version** item of the strip above the leaderboard shows the version on screen, and becomes a menu when there are several; `?version=v1` in the URL opens a given version.
+The leaderboard is versioned. A new version (new systems, datasets, search or release of PIDSMaker) gets its own page data, its own folder on Hugging Face (`v1/`, `v2/`) and its own W&B tag (`v1`, `v2`), and the earlier versions stay available: a version is final once its sweeps are complete. The **Version** item of the strip above the leaderboard shows the version on screen, and becomes a menu when there are several; `?version=v1` in the URL opens a given version.
 
-Each version records the PIDSMaker commit of its runs (in the strip, and in the `meta.json` of each model). `--tuned` loads the tuned configs of the latest version: to rerun an older one, check out its commit.
+| Version | Results | What changed |
+|---|---|---|
+| **v2** (Dec 2026) | 162 | The 36 jobs of CLEARSCOPE_E3 and CLEARSCOPE_E5 were run again on [version 2 of these datasets](../getting-started/installation.md#versions-of-the-datasets). In version 1, the remote address and port of their netflows were the first two characters of the netflow's UUID. The code, search and seeds are those of v1, and so are the results of the seven other datasets. |
+| **v1** (Dec 2026) | 162 | 18 systems tuned on 9 datasets. |
+
+Each version records the PIDSMaker commit of its runs (in the strip, and in the `meta.json` of each model). `--tuned` loads the tuned configs of the latest version. Those of v1 are in PIDSMaker 6.0.0 (`config/tuned_baselines` at the tag `6.0.0`), and its ClearScope results need version 1 of these datasets (`pidsmaker download CLEARSCOPE_E3 --version 1`).
 
 ## Reproducibility
 
@@ -100,14 +105,14 @@ Every result can be checked at three levels:
 
 ### What is published
 
-- **The best model of each system on each dataset**, on Hugging Face in [`pidsmaker/leaderboard`](https://huggingface.co/pidsmaker/leaderboard), one folder per version, then per dataset and system (`v1/THEIA_E3/velox/`, ...):
+- **The best model of each system on each dataset**, on Hugging Face in [`pidsmaker/leaderboard`](https://huggingface.co/pidsmaker/leaderboard), one folder per version, then per dataset and system (`v2/THEIA_E3/velox/`, ...):
     - `weights/run_<i>/`: the weights of the best epoch of each of the five runs, and `weights/featurization/`: the models of the featurization (word2vec, FastText, ...), shared by the runs;
     - `command.txt` and `config.yml`: the command of the config and its resolved config;
     - `metrics.json`: all the metrics, with their mean, std, min and max over the runs, and those of each run;
     - `meta.json`: the PIDSMaker commit, the versions of Python, PyTorch, PyG and CUDA, the GPU, the seeds and the best epoch of each run;
     - `scores/run_<i>/`: the score of every test edge (`edge_scores.parquet`) or node (`node_scores.parquet`), with its labels, to analyze the detections without running anything;
     - `distribution*.svg`: the distribution of the scores of each run, benign vs attack.
-- **Every run of every sweep**, on Weights & Biases in [`pidsmaker-bench/leaderboard`](https://wandb.ai/pidsmaker-bench/leaderboard): the metrics of each epoch and the distribution of its scores, one run per config, grouped by job (`<system>__<dataset>`) and tagged with the version (`v1`), and `best` and `default`.
+- **Every run of every sweep**, on Weights & Biases in [`pidsmaker-bench/leaderboard`](https://wandb.ai/pidsmaker-bench/leaderboard): the metrics of each epoch and the distribution of its scores, one run per config, grouped by job (`<system>__<dataset>`) and tagged with their versions (`v1`, `v2`: the runs of the datasets that did not change have both), and `best` and `default`.
 - **The tuned config** of each system and dataset, in `config/tuned_baselines/<dataset>/tuned_<system>.yml`, loaded with `--tuned`.
 
 On the leaderboard, open a system: each dataset links to its folder on Hugging Face and to its runs on W&B.
@@ -117,13 +122,13 @@ On the leaderboard, open a system: each dataset links to its folder on Hugging F
 Download the folder of a result:
 
 ```shell
-hf download pidsmaker/leaderboard --include "v1/THEIA_E3/velox/*" --local-dir leaderboard
+hf download pidsmaker/leaderboard --include "v2/THEIA_E3/velox/*" --local-dir leaderboard
 ```
 
 `--from_weights` loads the weights of `weights/<system>/<dataset>/` in PIDSMaker instead of training them, so it needs a clone of PIDSMaker [installed from source](../getting-started/installation.md#1-install-pidsmaker). From the root of the clone, copy the weights of one run there, with the featurization models, and evaluate them with the training seed of the run (run *i* uses seed *i* − 1, see `meta.json`):
 
 ```shell
-B=leaderboard/v1/THEIA_E3/velox
+B=leaderboard/v2/THEIA_E3/velox
 mkdir -p weights/velox/THEIA_E3
 cp -r $B/weights/run_1/. weights/velox/THEIA_E3/
 [ -d $B/weights/featurization ] && cp -r $B/weights/featurization weights/velox/THEIA_E3/

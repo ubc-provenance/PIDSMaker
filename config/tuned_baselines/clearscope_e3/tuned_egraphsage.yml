@@ -7,5 +7,5 @@ batching:
   edge_features: edge_type
 training:
   lr: 0.01
-  node_hid_dim: 128
-  node_out_dim: 128
+  node_hid_dim: 64
+  node_out_dim: 64
