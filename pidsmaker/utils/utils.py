@@ -157,13 +157,13 @@ def OPTC_datetime_to_timestamp_US(date, timezone="Etc/GMT+4"):
     if "." in date:
         date, ms = date.split(".")
     else:
-        ms = 0
+        ms = "0"
     tz = pytz.timezone("Etc/GMT+4")
     timeArray = time.strptime(date, "%Y-%m-%dT%H:%M:%S")
     dt = datetime.fromtimestamp(mktime(timeArray))
     timestamp = tz.localize(dt)
     timestamp = timestamp.timestamp()
-    timeStamp = timestamp * 1000 + int(ms)
+    timeStamp = timestamp * 1000 + int(ms.ljust(3, "0")[:3])
     return int(timeStamp) * 1000000
 
 
