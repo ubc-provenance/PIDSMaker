@@ -24,7 +24,6 @@ from pidsmaker.detection.evaluation_methods.evaluation_utils import (
     save_score_distribution,
     compute_discrimination_tp,
     compute_kmeans_labels,
-    compute_tp_per_attack_thr,
     datetime_to_ns_time_US_handle_nano,
     detection_mark,
     get_detected_tps_node_level,
@@ -367,7 +366,7 @@ def main(
     )
     discrim_scores = compute_discrimination_score(pred_scores, nodes, node2attacks, y_truth)
     discrim_tp = compute_discrimination_tp(pred_scores, nodes, node2attacks, y_truth)
-    tp_per_attack = compute_tp_per_attack_thr(pred_scores, nodes, node2attacks, y_truth, thr)
+    tp_per_attack = {f"tp_att_{att}": attack_to_TPs.get(att, 0) for att in attack_to_GPs}
     if save_figures:
         plot_discrimination_metric(pred_scores, y_truth, discrim_img_file)
         # plot_simple_scores(pred_scores, y_truth, simple_scores_img_file)
