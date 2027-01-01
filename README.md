@@ -37,7 +37,7 @@
 ---
 
 The first framework to build and experiment with deep learning intrusion detection systems, on **host provenance** (PIDSs) and **network events** (NIDSs).
-A single codebase and pipeline runs 17 state-of-the-art systems on 17 datasets of both families, and makes them easy to customize into new variants.
+A single codebase and pipeline runs 18 state-of-the-art systems on 17 datasets of both families, and makes them easy to customize into new variants.
 
 
 ## 💻 Installation (Linux/macOS)
@@ -88,6 +88,7 @@ The framework currently integrates the following provenance-based (PIDS) and net
 |-------------|------------|------------------------------|-------|
 | Velox       | Provenance | USENIX Security 2025         | [Link](https://tfjmp.org/publications/2025-usenixsec-2.pdf) |
 | Orthrus     | Provenance | USENIX Security 2025         | [Link](https://www.usenix.org/system/files/conference/usenixsecurity25/sec25cycle1-prepub-103-jiang-baoxiang.pdf) |
+| CAPTAIN     | Provenance | NDSS 2025                    | [Link](https://www.ndss-symposium.org/wp-content/uploads/2025-822-paper.pdf) |
 | OCR-APT     | Provenance | ACM CCS 2025                 | [Link](https://arxiv.org/pdf/2510.15188) |
 | R-Caid      | Provenance | IEEE S&P 2024                | [Link](https://gangw.web.illinois.edu/rcaid-sp24.pdf) |
 | Flash       | Provenance | IEEE S&P 2024                | [Link](https://dartlab.org/assets/pdf/flash.pdf) |

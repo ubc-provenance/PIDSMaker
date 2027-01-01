@@ -21,6 +21,11 @@ The scripts write a Parquet dataset to `<datasets_dir>/<database>/`, where PIDSM
 python dataset_preprocessing/darpa_tc/build_dataset_e3.py orthrus CADETS_E3 --raw_dir /data/
 python dataset_preprocessing/darpa_tc/build_dataset_e5.py orthrus CADETS_E5 --raw_dir /data/
 
+# Optional tables read by CAPTAIN with `--training.captain.event_details=True` and
+# `--training.captain.process_ids=True`, added to an existing CADETS_E3 or THEIA_E3 dataset from the
+# same files. If they are built again, run CAPTAIN with `--force_restart=training`
+python dataset_preprocessing/darpa_tc/add_event_details.py CADETS_E3 --raw_dir /data/
+
 # DARPA OpTC (optc_h051, optc_h201, optc_h501): all the files of --raw_dir (default: /data/)
 python dataset_preprocessing/optc/build_dataset_optc.py orthrus optc_h051 --raw_dir /data/
 

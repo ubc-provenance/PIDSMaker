@@ -22,7 +22,7 @@ pidsmaker SYSTEM DATASET [--arg=value ...]
 `SYSTEM`
 :   The name of a YAML config in `config/`, which describes the full pipeline of a system ([compare them](../guide/systems.md)):
 
-    - <span class="pm-family pm-family--prov">Provenance</span> `velox` `orthrus` `kairos` `magic` `flash` `nodlink` `rcaid` `threatrace` `ocrapt` `prographer` `shadewatcher`
+    - <span class="pm-family pm-family--prov">Provenance</span> `velox` `orthrus` `kairos` `magic` `flash` `nodlink` `rcaid` `threatrace` `ocrapt` `prographer` `shadewatcher` `captain`
     - <span class="pm-family pm-family--net">Network</span> `euler` `argus` `jbeil` `lares` `egraphsage` `anomal_e`
     - or [your own](../guide/tutorial.md).
 
