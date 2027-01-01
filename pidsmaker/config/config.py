@@ -1647,7 +1647,7 @@ TASK_ARGS = {
             str,
             vals=OR(list(FEATURIZATIONS_CFG.keys())),
             desc="Algorithms used to create node and edge features. `none` creates no feature, for \
-                the rule-based detection (`training.used_method=rules`).",
+                the detection by rules (`training.used_method=rules` or `captain`).",
         ),
         "tokenization": {
             "used_method": Arg(
@@ -1832,9 +1832,42 @@ TASK_ARGS = {
         ),
         "inference_device": Arg(str, vals=OR(["cpu", "cuda"]), desc="Device used during testing."),
         "fuse_duplicate_edges_training": Arg(bool, desc="During training only, keeps one edge per (source, destination) pair in each batch, so that repeated events between the same entities count once in the loss."),
-        "used_method": Arg(str, vals=OR(["default", "pretrained", "threatrace", "rules"]), desc="Which training pipeline use. \
+        "used_method": Arg(str, vals=OR(["default", "pretrained", "threatrace", "rules", "captain"]), desc="Which training pipeline use. \
             `threatrace` trains ThreaTrace's successive submodels (see `training.threatrace`). \
-            `rules` trains no model and detects attacks with the rules of `training.rules.ruleset`."),
+            `rules` trains no model and detects attacks with the rules of `training.rules.ruleset`. \
+            `captain` learns the parameters of the rules of CAPTAIN (see `training.captain`)."),
+        "captain": {
+            "event_details": Arg(
+                bool,
+                desc="Reads the events from the `event_details_table` of the dataset, which has the \
+                    names of objects at the time of each event and the arguments of system calls. \
+                    Otherwise, the `event_table` is used and the alarms on arguments are never raised.",
+            ),
+            "process_ids": Arg(
+                bool,
+                desc="Identifies processes by their system identifiers, in the `process_details_table` \
+                    of the dataset, as the original implementation. A new process then inherits the tags \
+                    of the last one with the same identifier if its exit was not logged, even if the \
+                    identifier was reused by another program. Otherwise, each node is a process.",
+            ),
+            "attenuation": Arg(
+                float,
+                desc="Integrity and confidentiality that a file gains over the benign process that \
+                    writes it (half of it for suspect processes). 0 disables it.",
+            ),
+            "decay": Arg(
+                float, desc="Speed at which the tags of processes recover with time. 0 disables it."
+            ),
+            "alpha_reg": Arg(
+                float,
+                desc="Regularization of the initial integrity of files and addresses towards their \
+                    default values.",
+            ),
+            "gamma_reg": Arg(
+                float, desc="Regularization of the propagation rates of events towards 1."
+            ),
+            "tau_reg": Arg(float, desc="Regularization of the alarm thresholds towards 0.5."),
+        },
         "rules": {
             "ruleset": Arg(
                 str,

@@ -1,0 +1,7 @@
+# Hyperparameters of CAPTAIN on CADETS_E3, loaded with `--tuned`: those given by its authors, which
+# are also the default ones.
+# https://github.com/LexusWang/CAPTAIN
+training:
+  captain:
+    attenuation: 0.2
+    decay: 2.0

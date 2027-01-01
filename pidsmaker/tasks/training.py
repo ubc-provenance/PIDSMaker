@@ -14,6 +14,10 @@ def main(cfg):
         from pidsmaker.detection.training_methods import rule_detection
 
         return rule_detection.main(cfg)
+    elif method == "captain":
+        from pidsmaker.detection.training_methods import captain_training
+
+        return captain_training.main(cfg)
     elif method == "pretrained":
         from pidsmaker.pretrained import detect
         return detect.main(cfg)

@@ -132,6 +132,10 @@ class ParquetCursor:
     def fetchall(self):
         return self._cur.fetchall()
 
+    def fetchnumpy(self):
+        """{column: array} of all the rows, much faster than tuples for large results."""
+        return self._cur.fetchnumpy()
+
     def __iter__(self):
         while True:
             rows = self._cur.fetchmany(10_000)

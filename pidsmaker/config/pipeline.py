@@ -345,6 +345,11 @@ def uses_rules(cfg):
     return (cfg.training.used_method or "").strip() == "rules"
 
 
+def uses_captain(cfg):
+    """Whether attacks are detected by CAPTAIN, whose rules have learned parameters."""
+    return (cfg.training.used_method or "").strip() == "captain"
+
+
 def get_ruleset_text(cfg):
     """Content of the ruleset file. It is read once per config, so that editing the file during a
     run changes neither the rules of this run nor the folders of its tasks."""
@@ -422,6 +427,8 @@ UNHASHED_DEFAULT_ARGS = {
         "decoder.few_shot.decoder.predict_edge_contrastive.inner_product.negate": False,
         # Rule-based detection
         "rules": None,
+        # CAPTAIN
+        "captain": None,
         # ProGrapher
         "encoder.textrcnn": {"sequence_length": 128, "num_layers": 5, "rnn_type": "lstm"},
         "decoder.predict_snapshot_embedding": {"decoder": "none", "top_k": 0},
@@ -531,6 +538,12 @@ TASK_SUMMARY_ARGS = {
             ("grad_accumulation", "grad_accumulation"),
         ],
         [("ruleset", "rules.ruleset"), ("tag_reset", "rules.tag_reset")],
+        [
+            ("event_details", "captain.event_details"),
+            ("process_ids", "captain.process_ids"),
+            ("attenuation", "captain.attenuation"),
+            ("decay", "captain.decay"),
+        ],
         [
             ("encoder", "encoder.used_methods"),
             ("objective", "decoder.used_methods"),
@@ -978,8 +991,11 @@ def check_edge_cases(cfg):
     We want to check all errors prior to running the framework here.
     Yield EnvironmentError to be handled in tests.
     """
-    if uses_rules(cfg):
-        check_rules(cfg)
+    if uses_rules(cfg) or uses_captain(cfg):
+        if uses_rules(cfg):
+            check_rules(cfg)
+        else:
+            check_captain(cfg)
         check_tokenization(cfg)
         check_cleaning(cfg)
         check_evaluation(cfg)
@@ -1160,14 +1176,37 @@ def check_rules(cfg):
             f"{cfg.dataset.name}, whose events have other types or attributes. Use `rules` on "
             "provenance datasets and `rules_network` on network datasets, or write a ruleset."
         )
+    check_inputs_of_rules(cfg)
+
+
+def check_captain(cfg):
+    """Checks the args of CAPTAIN, which has no model."""
+    missing = [arg for arg, value in cfg.training.captain.items() if value is None]
+    if missing:
+        raise ValueError(f"Missing args of `training.captain`: {', '.join(missing)}.")
+    if cfg.dataset.schema != "darpa_tc":
+        raise ValueError(
+            f"CAPTAIN requires the system calls of a DARPA TC dataset, found {cfg.dataset.name}."
+        )
+    evaluation = (cfg.evaluation.used_method or "").strip()
+    if evaluation in ("edge_evaluation", "queue_evaluation"):
+        raise ValueError(
+            f"CAPTAIN scores nodes: `evaluation.used_method={evaluation}` needs edges."
+        )
+    check_inputs_of_rules(cfg)
+
+
+def check_inputs_of_rules(cfg):
+    """Rules read the original events, and no features."""
+    method = cfg.training.used_method.strip()
     if cfg.transformation.used_methods.strip() != "none":
         raise ValueError(
-            "Rules follow the events as they happened: `training.used_method=rules` requires "
+            f"Rules follow the events as they happened: `training.used_method={method}` requires "
             f"`transformation.used_methods=none`, found `{cfg.transformation.used_methods}`."
         )
     if cfg.featurization.used_method.strip() != "none":
         raise ValueError(
-            "Rules do not use features: `training.used_method=rules` requires "
+            f"Rules do not use features: `training.used_method={method}` requires "
             f"`featurization.used_method=none`, found `{cfg.featurization.used_method}`."
         )
 
@@ -1187,7 +1226,9 @@ def check_featurization(cfg):
     """Checks that the args of the used featurization method are set."""
     method = cfg.featurization.used_method.strip()
     if method == "none":
-        raise ValueError("`featurization.used_method=none` requires `training.used_method=rules`.")
+        raise ValueError(
+            "`featurization.used_method=none` requires `training.used_method=rules` or `captain`."
+        )
     if method not in FEATURIZATION_UNUSED_ARGS:
         return
     method_cfg = getattr(cfg.featurization, method)

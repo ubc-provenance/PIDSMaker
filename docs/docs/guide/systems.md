@@ -14,6 +14,7 @@ PIDSMaker reimplements state-of-the-art intrusion detection systems as YAML conf
 |---|---|---|---|
 | **Velox** | <span class="pm-family pm-family--prov">Provenance</span> | `velox` | [USENIX Security 2025](https://tfjmp.org/publications/2025-usenixsec-2.pdf){ .pm-chip .pm-chip--link title="Paper of Velox" } |
 | **Orthrus** | <span class="pm-family pm-family--prov">Provenance</span> | `orthrus` | [USENIX Security 2025](https://www.usenix.org/system/files/conference/usenixsecurity25/sec25cycle1-prepub-103-jiang-baoxiang.pdf){ .pm-chip .pm-chip--link title="Paper of Orthrus" } |
+| **CAPTAIN** | <span class="pm-family pm-family--prov">Provenance</span> | `captain` | [NDSS 2025](https://www.ndss-symposium.org/wp-content/uploads/2025-822-paper.pdf){ .pm-chip .pm-chip--link title="Paper of CAPTAIN" } |
 | **OCR-APT** | <span class="pm-family pm-family--prov">Provenance</span> | `ocrapt` | [ACM CCS 2025](https://arxiv.org/pdf/2510.15188){ .pm-chip .pm-chip--link title="Paper of OCR-APT" } |
 | **R-Caid** | <span class="pm-family pm-family--prov">Provenance</span> | `rcaid` | [IEEE S&P 2024](https://gangw.web.illinois.edu/rcaid-sp24.pdf){ .pm-chip .pm-chip--link title="Paper of R-Caid" } |
 | **Flash** | <span class="pm-family pm-family--prov">Provenance</span> | `flash` | [IEEE S&P 2024](https://dartlab.org/assets/pdf/flash.pdf){ .pm-chip .pm-chip--link title="Paper of Flash" } |
@@ -69,6 +70,7 @@ How each system is configured at the main stages of the [pipeline](pipeline.md):
 | ProGrapher | `graph2vec` | `textrcnn` | `predict_snapshot_embedding` | `tw_evaluation` (or `node_evaluation`) | `max_val_loss` |
 | ThreaTrace | `only_type` | `sage` | `predict_node_type` | `node_evaluation` | `threatrace` |
 | OCR-APT | `ocrapt_features` | `rgcn_per_type` | `one_class` | `node_evaluation` | `ocrapt` |
+| CAPTAIN | `none` | none (rules on propagated tags) | false alarms on benign days | `node_evaluation` | `fixed_zero` |
 | ShadeWatcher | `word2vec` | `shadewatcher` (TransR + attentive GNN) | `predict_edge_contrastive` (`bpr` loss) | `node_evaluation` | `max_val_loss` |
 | Euler | `only_type` | `gcn`, `node_id_embedding`, `snapshot_gru` | `predict_edge_contrastive` (uniform negatives) | `edge_evaluation` | `max_val_loss` |
 | Argus | `only_type` | `argus`, `node_id_embedding`, `snapshot_gru` | `predict_edge_contrastive` (`ap` loss) | `edge_evaluation` | `max_val_loss` |
@@ -87,9 +89,25 @@ Other stages:
 - **LARES** is evaluated per edge, to be ranked with the other systems. Its paper evaluates hosts in two stages and selects the best MCC: `--evaluation.used_method=host_two_stage_evaluation --evaluation.best_model_selection=best_mcc` (see [Host-centered evaluation](evaluation.md#host-centered-evaluation-lares)).
 - **Triage.** OCR-APT extracts anomalous subgraphs from its detections (`triage.used_method: ocrapt_subgraph`).
 - **ShadeWatcher** sees each edge both as an interaction between two entities and as a triple of a knowledge graph whose relation is the edge type, and adds the TransR loss of these triples to the BPR loss of the interactions (see the [`shadewatcher` encoder](../reference/encoders.md)). Entities are embedded from their features rather than one embedding per entity, as test entities are mostly unseen during training: add `node_id_embedding` to the encoders to also learn the identity of each entity.
+- **CAPTAIN** has no neural network: it propagates integrity and confidentiality tags between entities, and raises an alarm when a tag falls below a threshold. Initial tags, propagation rates and thresholds are learned by gradient descent on the false alarms of the training days. It reads the event table rather than the graphs, but only the nodes of the graphs are scored, by the highest margin of their alarms below the threshold. It only runs on the DARPA TC datasets (see [CAPTAIN](#captain)).
 - **ProGrapher** detects anomalous time windows: it embeds each window with graph2vec, and a TextRCNN predicts the embedding of each window from the previous ones (see [`textrcnn`](../reference/encoders.md) and [`predict_snapshot_embedding`](../reference/objectives.md)). It is evaluated per window, as in its paper (`tw_evaluation`, the default), or per node from its key indicators, to be compared with the other PIDSs (`--evaluation.used_method=node_evaluation`). Its graph2vec model is trained on the train split only; the paper embeds all snapshots, test included (`--featurization.training_split=all`).
 
 The available methods for each column are listed in the reference: [Featurization](../reference/featurization.md), [Encoders](../reference/encoders.md), [Objectives](../reference/objectives.md) and [Tasks](../reference/tasks.md#stage-6-evaluation).
+
+### CAPTAIN
+
+CAPTAIN was tested on CADETS_E3 and THEIA_E3. The other DARPA TC datasets are accepted but untested, and the largest ones can need a lot of memory, as all the events of a split are loaded at once.
+
+The published datasets miss some of the information used by the original implementation, so two options read it from additional tables:
+
+- `--training.captain.event_details=True`: the arguments of system calls, the names of files at the time of each event and the second file of renamings. Without them, some alarms are never raised, and many files of CADETS_E3 have no name.
+- `--training.captain.process_ids=True`: the system identifiers of processes. A process then inherits the tags of the last one with the same identifier if its exit was not logged, even when the identifier was reused by another program.
+
+Both are needed to reproduce the results of the original implementation. The tables are not in the published datasets: build them from the raw logs of CADETS_E3 or THEIA_E3 with [`add_event_details.py`](https://github.com/ubc-provenance/PIDSMaker/blob/main/dataset_preprocessing/README.md), then run:
+
+```shell
+pidsmaker captain THEIA_E3 --tuned --training.captain.event_details=True --training.captain.process_ids=True
+```
 
 ## Running across families
 
@@ -104,7 +122,7 @@ Two differences between the families limit this:
 
 | | On provenance datasets | On network datasets |
 |---|---|---|
-| **PIDSs** | All | Velox, Orthrus, Kairos, MAGIC, OCR-APT and ShadeWatcher. Flash and ThreaTrace predict node types (`predict_node_type`), which needs at least two node types, and R-Caid the executables of processes (`predict_process_tag`): network datasets only have hosts. NodLink is not tested on network datasets. |
+| **PIDSs** | All | Velox, Orthrus, Kairos, MAGIC, OCR-APT and ShadeWatcher. Flash and ThreaTrace predict node types (`predict_node_type`), which needs at least two node types, and R-Caid the executables of processes (`predict_process_tag`): network datasets only have hosts. NodLink is not tested on network datasets, and CAPTAIN needs the system calls of the DARPA TC datasets. |
 | **NIDSs** | Euler and Jbeil as is. Argus, LARES, E-GraphSAGE and Anomal-E use event attributes, which provenance datasets don't have: replace them by the edge type with `--batching.edge_features=edge_type`. | All |
 
 The combinations of this table are those run by the tests (`tests/test_network_datasets.py`). A few useful options when moving across families:

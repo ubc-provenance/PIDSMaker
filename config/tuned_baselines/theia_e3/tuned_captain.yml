@@ -1,0 +1,6 @@
+# Hyperparameters of CAPTAIN on THEIA_E3, loaded with `--tuned`: those given by its authors.
+# https://github.com/LexusWang/CAPTAIN
+training:
+  captain:
+    attenuation: 0.0
+    decay: 0.0

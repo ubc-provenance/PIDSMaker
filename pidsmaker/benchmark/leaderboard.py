@@ -55,6 +55,7 @@ SYSTEMS = {
     "flash": ("Flash", "prov"), "kairos": ("Kairos", "prov"), "magic": ("MAGIC", "prov"),
     "nodlink": ("NodLink", "prov"), "prographer": ("ProGrapher", "prov"),
     "threatrace": ("ThreaTrace", "prov"), "shadewatcher": ("ShadeWatcher", "prov"),
+    "captain": ("CAPTAIN", "prov"),
     "lares": ("LARES", "net"), "argus": ("Argus", "net"), "jbeil": ("Jbeil", "net"),
     "euler": ("Euler", "net"), "egraphsage": ("E-GraphSAGE", "net"), "anomal_e": ("Anomal-E", "net"),
 }

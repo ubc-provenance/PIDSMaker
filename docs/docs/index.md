@@ -63,7 +63,7 @@ Python 3.11 to 3.13 · [Installation guide](getting-started/installation.md)
 </div>
 
 <div class="pm-stats">
-  <div class="pm-stat"><strong>17</strong><span>intrusion detection systems</span></div>
+  <div class="pm-stat"><strong>18</strong><span>intrusion detection systems</span></div>
   <div class="pm-stat"><strong>17</strong><span>datasets</span></div>
   <div class="pm-stat"><strong>7</strong><span>configurable pipeline stages</span></div>
   <div class="pm-stat"><strong>15+</strong><span>pretrained encoders</span></div>

@@ -1,0 +1,43 @@
+# CAPTAIN (NDSS 2025): alarm rules on tags propagated by events, whose parameters are learned from
+# false alarms by gradient descent. https://github.com/LexusWang/CAPTAIN
+
+_include_yml: default
+
+featurization:
+  used_method: none
+  tokenization:
+    used_method: none
+
+batching:
+  save_on_disk: False
+  edge_features: none
+
+training:
+  used_method: captain
+  seed: 0
+  num_epochs: 100
+  lr: 0.001
+  captain:
+    event_details: False
+    process_ids: False
+    attenuation: 0.2
+    decay: 2.0
+    alpha_reg: 0.1
+    gamma_reg: 0.1
+    tau_reg: 0.1
+
+evaluation:
+  viz_malicious_nodes: False
+  ground_truth_version: orthrus
+  best_model_selection: last_epoch
+  used_method: node_evaluation
+  node_evaluation:
+    threshold_method: fixed_zero  # every alarm is a detection
+    use_dst_node_loss: False  # each node has its own rows
+    use_kmeans: False
+  node_tw_evaluation:
+    threshold_method: fixed_zero
+    use_dst_node_loss: False
+    use_kmeans: False
+  tw_evaluation:
+    threshold_method: fixed_zero
